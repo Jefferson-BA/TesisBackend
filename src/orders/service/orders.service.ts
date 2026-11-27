@@ -259,37 +259,76 @@ export class OrdersService {
       order: { createdAt: 'DESC' },
     });
 
-    return orders.map((order) => {
-      const user = order.user;
-      const reservation = order.reservation;
+    return orders.map((order) => this.formatOrder(order));
+  }
 
-      return {
-        id: order.id,
-        fullName: user?.name || 'No disponible',
-        email: user?.email || 'No disponible',
-        phone: user?.phone || 'No disponible',
-        city: reservation?.city || order.city || 'No disponible',
-        address:
-          reservation?.venueAddress || order.shippingAddress || 'No disponible',
-        postalCode: order.postalCode || 'No disponible',
-        eventDate: reservation?.eventDate || 'No disponible',
-        notes: reservation?.additionalNotes || 'Sin notas',
-        total: Number(order.totalAmount || 0),
-        paymentMethod: order.paymentMethod || 'No especificado',
-        status: order.status || 'Pendiente',
-
-        items: order.items
-          ? order.items.map((item) => ({
-              id: item.id,
-              productId: item.productId,
-              name: item.product?.name || 'Producto no disponible',
-              price: Number(item.price || 0),
-              quantity: item.quantity,
-              subtotal: Number(item.price || 0) * item.quantity,
-            }))
-          : [],
-      };
+  async findAllAdmin(reservationId?: number) {
+    const orders = await this.orderRepository.find({
+      where: reservationId ? { reservationId } : {},
+      relations: [
+        'user',
+        'reservation',
+        'items',
+        'items.product',
+        'items.product.category',
+      ],
+      order: { createdAt: 'DESC' },
     });
+    return orders.map((order) => this.formatOrder(order));
+  }
+
+  private formatOrder(order: Order) {
+    const user = order.user;
+    const reservation = order.reservation;
+    const items = (order.items || []).map((item) => ({
+      id: item.id,
+      productId: item.productId,
+      name: item.product?.name || 'Producto no disponible',
+      category: item.product?.category?.name || '',
+      price: Number(item.price),
+      quantity: item.quantity,
+      subtotal: (Math.round(Number(item.price) * 100) * item.quantity) / 100,
+    }));
+    const phone = order.phone || user?.phone || '';
+    return {
+      id: order.id,
+      reservationId: order.reservationId,
+      fullName: user?.name || '',
+      email: user?.email || '',
+      phone,
+      city: order.city || reservation?.city || '',
+      address: order.shippingAddress || reservation?.venueAddress || '',
+      shippingAddress: order.shippingAddress || reservation?.venueAddress || '',
+      postalCode: order.postalCode || '',
+      eventDate: reservation?.eventDate,
+      serviceStartTime: reservation?.serviceStartTime,
+      guestsCount: reservation?.guestsCount,
+      notes: reservation?.additionalNotes || '',
+      total: Number(order.totalAmount),
+      totalAmount: Number(order.totalAmount),
+      paymentMethod: order.paymentMethod,
+      status: order.status,
+      createdAt: order.createdAt,
+      chargeId: order.chargeId,
+      items,
+      reservation: reservation
+        ? {
+            id: reservation.id,
+            status: reservation.status,
+            eventDate: reservation.eventDate,
+            serviceStartTime: reservation.serviceStartTime,
+            guestsCount: reservation.guestsCount,
+            venueAddress: reservation.venueAddress,
+            city: reservation.city,
+            additionalNotes: reservation.additionalNotes || '',
+            createdAt: reservation.createdAt,
+            totalAmount: Number(reservation.totalAmount),
+            phone,
+            user: { name: user?.name || '', email: user?.email || '', phone },
+            items,
+          }
+        : undefined,
+    };
   }
 
   async findOne(id: number, userId: number) {

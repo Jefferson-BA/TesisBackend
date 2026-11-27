@@ -76,6 +76,9 @@ export class Reservation {
   })
   status!: ReservationStatus;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  adminArchivedAt?: Date | null;
+
   @OneToMany(() => ReservationItem, (item) => item.reservation, {
     cascade: true,
   })

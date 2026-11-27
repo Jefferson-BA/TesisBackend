@@ -1,3 +1,5 @@
+import { OrdersController } from '../src/orders/controllers/orders.controller';
+import { OrdersService } from '../src/orders/service/orders.service';
 import { Test } from '@nestjs/testing';
 import {
   ClassSerializerInterceptor,
@@ -43,9 +45,13 @@ describe('HTTP authorization and response protection', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [PassportModule, JwtModule.register({ secret })],
-      controllers: [RolesController, ReservationsController],
+      controllers: [RolesController, ReservationsController, OrdersController],
       providers: [
         JwtStrategy,
+        {
+          provide: OrdersService,
+          useValue: { findAllAdmin: jest.fn().mockResolvedValue([]) },
+        },
         {
           provide: ConfigService,
           useValue: new ConfigService({ JWT_SECRET: secret }),
@@ -152,5 +158,17 @@ describe('HTTP authorization and response protection', () => {
     } finally {
       active = true;
     }
+  });
+  it('restricts the all-orders endpoint to administrators', async () => {
+    await request(app.getHttpServer()).get('/orders/admin').expect(401);
+    await request(app.getHttpServer())
+      .get('/orders/admin')
+      .auth(token(1), { type: 'bearer' })
+      .expect(403);
+    for (const id of [2, 3])
+      await request(app.getHttpServer())
+        .get('/orders/admin')
+        .auth(token(id), { type: 'bearer' })
+        .expect(200);
   });
 });

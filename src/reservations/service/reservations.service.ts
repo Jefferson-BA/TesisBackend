@@ -3,7 +3,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, IsNull } from 'typeorm';
 import { instanceToPlain } from 'class-transformer';
 import { Reservation } from '../entities/reservation.entity';
 import { ReservationItem } from '../entities/reservation-item.entity';
@@ -108,8 +108,9 @@ export class ReservationsService {
       !Object.values(ReservationStatus).includes(status as ReservationStatus)
     )
       throw new BadRequestException('Estado invalido');
-    const where =
-      status === 'active'
+    const where = {
+      adminArchivedAt: IsNull(),
+      ...(status === 'active'
         ? {
             status: In([
               ReservationStatus.PENDING_REVIEW,
@@ -119,7 +120,8 @@ export class ReservationsService {
           }
         : status
           ? { status: status as ReservationStatus }
-          : {};
+          : {}),
+    };
     const [reservations, total] = await this.dataSource
       .getRepository(Reservation)
       .findAndCount({
@@ -208,9 +210,13 @@ export class ReservationsService {
     });
   }
   async remove(id: number) {
-    // Preserve reservation history rather than physically deleting financial records.
-    await this.update(id, { status: ReservationStatus.CANCELLED });
-    return { message: 'Reserva cancelada; historial conservado' };
+    const repository = this.dataSource.getRepository(Reservation);
+    const reservation = await repository.findOneBy({ id });
+    if (!reservation) throw new NotFoundException('Reserva no encontrada');
+    if (!reservation.adminArchivedAt) {
+      await repository.update(id, { adminArchivedAt: new Date() });
+    }
+    return { message: 'Reserva archivada del listado administrativo', id };
   }
   approveReservation(id: number) {
     return this.update(id, { status: ReservationStatus.APPROVED });

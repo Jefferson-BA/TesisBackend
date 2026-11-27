@@ -55,6 +55,16 @@ export class OrdersController {
     return this.ordersService.findAll(userId, reservationId || undefined);
   }
 
+  @Get('admin')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN', 'SUPERADMIN')
+  findAllAdmin(
+    @Query('reservationId', new DefaultValuePipe(0), ParseIntPipe)
+    reservationId?: number,
+  ) {
+    return this.ordersService.findAllAdmin(reservationId || undefined);
+  }
+
   @Get(':id')
   findOne(
     @Param('id', ParseIntPipe) id: number,

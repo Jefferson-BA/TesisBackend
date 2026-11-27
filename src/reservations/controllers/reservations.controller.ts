@@ -72,7 +72,7 @@ export class ReservationsController {
     return this.reservationsService.update(id, updateReservationDto);
   }
 
-  // 🟢 VISTA DEL ADMIN: Eliminar Reserva (CRUD)
+  // Archivar la reserva en el listado administrativo conservando su historial.
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Delete(':id')
   @Roles('ADMIN', 'SUPERADMIN')

@@ -73,4 +73,57 @@ describe('OrdersService', () => {
       expect.objectContaining({ where: { userId: 7, reservationId: 12 } }),
     );
   });
+  it('returns complete administrative order data including archived reservations without exposing credentials', async () => {
+    mockOrderRepository.find.mockResolvedValue([
+      {
+        id: 89,
+        userId: 7,
+        totalAmount: 123,
+        status: 'paid',
+        paymentMethod: 'card',
+        shippingAddress: 'Direccion completa',
+        city: 'Lima',
+        phone: '999888777',
+        user: {
+          id: 7,
+          name: 'Cliente',
+          email: 'client@example.com',
+          password: 'secret-hash',
+        },
+        reservationId: 66,
+        reservation: {
+          id: 66,
+          status: 'completed',
+          adminArchivedAt: new Date(),
+          eventDate: '2026-12-20',
+          serviceStartTime: '15:30',
+          guestsCount: 20,
+          additionalNotes: 'Nota completa de cocina',
+        },
+        items: [
+          {
+            id: 1,
+            productId: 'product-1',
+            quantity: 2,
+            price: 50,
+            product: { name: 'Menu', category: { name: 'Buffet' } },
+          },
+        ],
+      },
+    ]);
+    const result = await service.findAllAdmin();
+    expect(result[0]).toMatchObject({
+      id: 89,
+      reservationId: 66,
+      totalAmount: 123,
+      guestsCount: 20,
+      serviceStartTime: '15:30',
+      reservation: { id: 66, status: 'completed' },
+      items: [{ name: 'Menu', category: 'Buffet', quantity: 2, subtotal: 100 }],
+    });
+    expect(JSON.stringify(result)).not.toContain('secret-hash');
+    expect(mockOrderRepository.find).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: {} }),
+    );
+  });
 });

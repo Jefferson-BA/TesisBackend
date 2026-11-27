@@ -46,7 +46,7 @@ Integraci?n basada en la [documentaci?n oficial de cargos de Culqi](https://docs
 - La estrategia JWT consulta el estado y rol actuales del usuario en cada petici?n.
 - Estado de ?rdenes: pendiente/fallida ? cancelada; pagada ? enviada ? entregada. Los pagos y reembolsos usan sus flujos espec?ficos.
 - Reservas: pendiente ? aprobada/cancelada; aprobada ? cancelada; pagada ? completada. No se admite marcarla pagada manualmente.
-- DELETE de reserva conserva el historial y la cancela; no elimina f?sicamente.
+- DELETE /reservations/:id archiva la reserva del listado administrativo mediante adminArchivedAt. Conserva su estado, el historial del cliente y las ordenes y pagos asociados. Para cancelar se utiliza PATCH con status.
 - Los DTO de actualizaci?n de reserva y orden aceptan ?nicamente `status`. El perfil no permite editar roles ni fechas de aceptaci?n.
 - Mantenimiento devuelve HTTP 503 para operaciones de negocio; autenticaci?n y rutas protegidas de superadministrador quedan disponibles para recuperaci?n.
 
