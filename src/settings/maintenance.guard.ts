@@ -14,6 +14,8 @@ export class MaintenanceGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     // Authentication and protected superadmin operations remain available for recovery.
     if (/^\/(auth|superadmin)(\/|$)/.test(request.path)) return true;
+    if (request.method === 'GET' && request.path === '/settings/public')
+      return true;
     if (
       (await this.settings.get('MAINTENANCE_MODE', 'false')).toLowerCase() ===
       'true'

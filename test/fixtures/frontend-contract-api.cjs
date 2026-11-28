@@ -35,6 +35,9 @@ const { ProductQuoteController } = load(
 );
 const { DataSource } = require('typeorm');
 const { SettingsService } = load('settings/settings.service');
+const { PublicSettingsController } = load(
+  'settings/public-settings.controller',
+);
 const { priceBasket } = load('common/pricing/basket-pricing');
 const { PromotionsController } = load(
   'promotions/controllers/promotions.controller',
@@ -220,6 +223,7 @@ let app;
       OrdersController,
       ProductsController,
       ProductQuoteController,
+      PublicSettingsController,
       PromotionsController,
     ],
     providers: [

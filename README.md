@@ -113,3 +113,10 @@ El frontend se encuentra en `C:/Miproyect/frontend/frontend`. Se conserva como r
 Desde el frontend, `npm run test:integration` compila este repositorio e inicia una API Nest y Astro aislados. La prueba usa controladores, validación y autenticación reales y el cálculo de cotización de esta versión; persistencia y pago se simulan. No carga `.env`, no ejecuta migraciones y no contacta Culqi. No sustituye una prueba de aceptación con PostgreSQL o la pasarela de pruebas.
 
 Las validaciones del servidor comprueban fecha/hora de reservas, cantidades, promociones y filtros booleanos sin conversión implícita que transforme `false` en `true`. Las fechas de evento son días de calendario en Lima.
+
+
+## Contacto público y rutas del frontend
+
+`GET /settings/public` expone exclusivamente `phone`, `email` y `address`, leídos de `SUPPORT_PHONE`, `SUPPORT_EMAIL` y `SUPPORT_ADDRESS`. Ninguna credencial de integración se incluye. Las configuraciones guardadas en base tienen prioridad sobre el entorno. El endpoint de contacto sigue disponible por GET durante mantenimiento. Los valores iniciales nuevos no inventan un teléfono; verificar los valores de demostración que ya existan en la base.
+
+El frontend incluye `npm run check:connections` para contrastar llamadas API con controladores Nest y enlaces con páginas Astro. No elimina ni considera huérfanas las rutas del backend destinadas a otros clientes; tampoco comprueba la disponibilidad de proveedores externos.

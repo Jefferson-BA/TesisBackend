@@ -86,7 +86,7 @@ export class SuperadminConfigService implements OnModuleInit {
           },
           {
             key: 'SUPPORT_PHONE',
-            value: '+51 987 654 321',
+            value: process.env.SUPPORT_PHONE || '',
             category: ConfigCategory.GENERAL,
             description:
               'Teléfono o WhatsApp de atención al cliente de la sede principal',
