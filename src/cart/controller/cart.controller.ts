@@ -9,9 +9,11 @@ import {
   Delete,
   UseGuards,
   Req,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CartService } from '../service/cart.service';
 import { AuthGuard } from '@nestjs/passport';
+import { CartQuantityDto, CreateCartDto } from '../dto/create-cart.dto';
 
 @Controller('cart')
 @UseGuards(AuthGuard('jwt')) // 👈 Protegemos TODO el carrito. Nadie entra sin token.
@@ -27,31 +29,27 @@ export class CartController {
 
   // 2. Agregar un producto al carrito (o sumarle cantidad si ya existe)
   @Post('item')
-  addItem(
-    @Req() req: AuthenticatedRequest,
-    @Body('productId') productId: string,
-    @Body('quantity') quantity: number,
-  ) {
+  addItem(@Req() req: AuthenticatedRequest, @Body() dto: CreateCartDto) {
     const userId = req.user.id;
-    return this.cartService.addItemToCart(userId, productId, quantity);
+    return this.cartService.addItemToCart(userId, dto.productId, dto.quantity);
   }
 
   // 3. Actualizar la cantidad de un producto específico en el carrito
   @Patch('item/:productId')
   updateItemQuantity(
     @Req() req: AuthenticatedRequest,
-    @Param('productId') productId: string,
-    @Body('quantity') quantity: number,
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Body() dto: CartQuantityDto,
   ) {
     const userId = req.user.id;
-    return this.cartService.updateItemQuantity(userId, productId, quantity);
+    return this.cartService.updateItemQuantity(userId, productId, dto.quantity);
   }
 
   // 4. Eliminar un producto del carrito
   @Delete('item/:productId')
   removeItem(
     @Req() req: AuthenticatedRequest,
-    @Param('productId') productId: string,
+    @Param('productId', ParseUUIDPipe) productId: string,
   ) {
     const userId = req.user.id;
     return this.cartService.removeItemFromCart(userId, productId);

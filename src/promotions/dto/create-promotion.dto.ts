@@ -3,7 +3,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsBoolean,
-  IsDate,
+  IsDateString,
   IsEnum,
   IsNumber,
   IsPositive,
@@ -12,7 +12,6 @@ import {
   ValidateIf,
   IsInt,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 import { DiscountType, ApplyTo } from '../enums/promotion.enums';
 
 export class CreatePromotionDto {
@@ -79,15 +78,13 @@ export class CreatePromotionDto {
   categoryId?: string;
 
   // ── Vigencia ─────────────────────────────────────────────────────────────
-  @IsDate()
-  @Type(() => Date)
+  @IsDateString({ strict: true })
   @IsNotEmpty()
-  startDate!: Date;
+  startDate!: string;
 
-  @IsDate()
-  @Type(() => Date)
+  @IsDateString({ strict: true })
   @IsNotEmpty()
-  endDate!: Date;
+  endDate!: string;
 
   @IsBoolean()
   @IsOptional()

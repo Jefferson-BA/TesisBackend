@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Cart } from '../entities/cart.entity';
@@ -34,9 +38,12 @@ export class CartService {
 
   // ➕ Agregar producto al carrito
   async addItemToCart(userId: number, productId: string, quantity: number) {
+    this.validateQuantity(quantity);
     // 👈 Ahora usamos el servicio para buscar el producto (asumiendo que se llama findOne o findOneById)
     const product = await this.productsService.findOne(productId);
     if (!product) throw new NotFoundException('Producto no encontrado');
+    if (!product.isActive || !product.isAvailable)
+      throw new BadRequestException('El producto no esta disponible');
 
     const cart = await this.findOrCreateCart(userId);
 
@@ -45,6 +52,7 @@ export class CartService {
     );
 
     if (existingItem) {
+      this.validateQuantity(existingItem.quantity + quantity);
       existingItem.quantity += quantity;
       await this.cartItemRepository.save(existingItem);
     } else {
@@ -65,6 +73,7 @@ export class CartService {
     productId: string,
     quantity: number,
   ) {
+    this.validateQuantity(quantity);
     const cart = await this.findOrCreateCart(userId);
     const item = cart.items.find((item) => item.product.id === productId);
 
@@ -93,5 +102,12 @@ export class CartService {
       await this.cartItemRepository.remove(cart.items);
     }
     return { message: 'Carrito vaciado con éxito' };
+  }
+
+  private validateQuantity(quantity: number) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 2147483647)
+      throw new BadRequestException(
+        'La cantidad debe ser un entero positivo valido',
+      );
   }
 }

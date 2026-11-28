@@ -55,7 +55,7 @@ export class Promotion {
    * Ej: minQuantity = 3 → al comprar 3 o más, aplica discountValue% de descuento.
    */
   @Column({ type: 'int', nullable: true })
-  minQuantity?: number;
+  minQuantity?: number | null;
 
   // ── Alcance del descuento ──────────────────────────────────────────────────
   @Column({
@@ -67,7 +67,7 @@ export class Promotion {
 
   /** FK a products — solo cuando applyTo = 'product' */
   @Column({ type: 'uuid', nullable: true })
-  productId?: string;
+  productId?: string | null;
 
   @ManyToOne(() => Product, {
     nullable: true,
@@ -75,11 +75,11 @@ export class Promotion {
     onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'productId' })
-  product?: Product;
+  product?: Product | null;
 
   /** FK a categories — solo cuando applyTo = 'category' */
   @Column({ type: 'uuid', nullable: true })
-  categoryId?: string;
+  categoryId?: string | null;
 
   @ManyToOne(() => Category, {
     nullable: true,
@@ -87,14 +87,14 @@ export class Promotion {
     onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'categoryId' })
-  category?: Category;
+  category?: Category | null;
 
   // ── Vigencia y estado ──────────────────────────────────────────────────────
   @Column({ type: 'date' })
-  startDate!: Date;
+  startDate!: string;
 
   @Column({ type: 'date' })
-  endDate!: Date;
+  endDate!: string;
 
   /** Switch manual del admin para activar/desactivar sin borrar */
   @Column({ type: 'boolean', default: true })

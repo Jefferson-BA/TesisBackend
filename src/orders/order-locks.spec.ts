@@ -36,7 +36,7 @@ describe('SQL de los bloqueos al crear órdenes', () => {
     await source.prepare();
   });
 
-  function setup() {
+  function setup(existingStatus = 'pending') {
     const queries: string[] = [];
     const sql = (
       entity: EntityTarget<ObjectLiteral>,
@@ -60,7 +60,11 @@ describe('SQL de los bloqueos al crear órdenes', () => {
           return Promise.resolve(
             entity === Reservation
               ? { id: 74, userId: 1, status: 'approved', items: [] }
-              : { id: 81 },
+              : (
+                    options.where as { status: { value: string[] } }
+                  ).status.value.includes(existingStatus)
+                ? { id: 81, status: existingStatus }
+                : null,
           );
         },
       ),
@@ -111,5 +115,11 @@ describe('SQL de los bloqueos al crear órdenes', () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(queries[0]).toContain('FOR UPDATE OF "Product"');
+  });
+  it('reuses a failed payable order instead of allowing another order for the same reservation', async () => {
+    const { service } = setup('failed');
+    await expect(service.createOrder(1, { reservationId: 74 })).rejects.toThrow(
+      'La reserva ya tiene una orden vigente',
+    );
   });
 });

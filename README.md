@@ -1,5 +1,37 @@
 # Backend de comercio y reservas
 
+## Conexion con el frontend
+
+Este backend se comunica con `C:/Miproyect/frontend/frontend`. El navegador usa
+`/api/session` para la sesion y `/api/backend/*` para las operaciones de negocio;
+Astro reenvia esas peticiones a Nest con el JWT de una cookie HttpOnly.
+
+Para iniciar los dos proyectos desde esta carpeta:
+
+```powershell
+npm.cmd run dev:full
+```
+
+El backend usa `http://localhost:3000` y el frontend `http://localhost:4321`.
+Cada proyecto carga su propio `.env`. El frontend debe configurar
+`API_URL=http://localhost:3000`; `PUBLIC_API_URL` apunta al mismo backend para
+el chatbot. `CORS_ORIGINS` en este backend acepta una lista de origenes del
+frontend separados por comas. `Ctrl+C` detiene ambos procesos.
+
+Si cambia la ubicacion del frontend, configurar `FRONTEND_PROJECT_DIR` antes
+de ejecutar el comando. Las instalaciones y los despliegues siguen siendo
+independientes; no compartir `JWT_SECRET`, credenciales de BD ni claves privadas
+con el frontend.
+
+La prueba conjunta se ejecuta desde el frontend con `npm.cmd run test:integration`.
+Compila este backend y levanta Astro y los controladores Nest en puertos temporales.
+Comprueba sesion, catalogo, reservas, permisos, pedidos y contratos de pago mediante
+HTTP. Utiliza persistencia y cargos simulados; no carga esta BD ni llama a Culqi.
+
+En produccion, configurar `API_URL` en Vercel con la URL del backend Render
+(sin el `/api` de Swagger), `PUBLIC_API_URL` con el origen publico del mismo backend
+y `CORS_ORIGINS` en Render con el origen HTTPS del frontend.
+
 Backend modular con NestJS, PostgreSQL y TypeORM. Incluye autenticaci?n JWT, cat?logo, promociones, ?rdenes, reservas, Culqi y administraci?n.
 
 ## Instalaci?n local
@@ -68,3 +100,16 @@ Las pruebas HTTP a?slan persistencia e integraciones. Antes de desplegar, valida
 ## Producci?n
 
 Ejecutar migraciones, `npm run build` y `npm run start:prod`. La salida de entrada es `dist/src/main.js`. TypeORM forma parte de las dependencias de ejecuci?n.
+
+
+## Conexión con el frontend y cotización compartida
+
+El frontend se encuentra en `C:/Miproyect/frontend/frontend`. Se conserva como repositorio independiente; Astro conecta mediante `API_URL` y su proxy `/api/backend`. Para iniciar ambos desde este repositorio: `npm run dev:full`. Si la ubicación cambia, configurar `FRONTEND_PROJECT_DIR`. Los procesos creados por ese comando se detienen juntos con Ctrl+C.
+
+`CORS_ORIGINS` acepta los orígenes públicos del frontend separados por comas, sin rutas. No controla la autorización: las rutas privadas siguen exigiendo JWT y rol. Los valores privados de API se configuran en el servidor Astro, nunca en variables `PUBLIC_`.
+
+`POST /products/quote` recibe `{ items: [{ productId, quantity }] }` y devuelve `currency`, `items` con precios del catálogo, `subtotal`, `tax`, `delivery`, `minimum`, `total` y `meetsMinimum`. Es una consulta sin escritura. La misma función `priceBasket` se usa al crear reservas y órdenes directas, manteniendo los bloqueos de productos durante la creación de órdenes. La cotización no reserva disponibilidad ni congela precios.
+
+Desde el frontend, `npm run test:integration` compila este repositorio e inicia una API Nest y Astro aislados. La prueba usa controladores, validación y autenticación reales y el cálculo de cotización de esta versión; persistencia y pago se simulan. No carga `.env`, no ejecuta migraciones y no contacta Culqi. No sustituye una prueba de aceptación con PostgreSQL o la pasarela de pruebas.
+
+Las validaciones del servidor comprueban fecha/hora de reservas, cantidades, promociones y filtros booleanos sin conversión implícita que transforme `false` en `true`. Las fechas de evento son días de calendario en Lima.

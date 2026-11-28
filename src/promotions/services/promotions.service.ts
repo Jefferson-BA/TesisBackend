@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   LessThanOrEqual,
@@ -10,6 +14,9 @@ import { Promotion } from '../entities/promotion.entity';
 import { CreatePromotionDto } from '../dto/create-promotion.dto';
 import { UpdatePromotionDto } from '../dto/update-promotion.dto';
 import { DiscountType, ApplyTo } from '../enums/promotion.enums';
+import { todayInLima } from '../../common/utils/business-date.util';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 
 @Injectable()
 export class PromotionsService {
@@ -21,23 +28,59 @@ export class PromotionsService {
   // ── CRUD ──────────────────────────────────────────────────────────────────
 
   async create(createDto: CreatePromotionDto): Promise<Promotion> {
-    // Validación semántica: no pasar IDs de más
-    if (createDto.applyTo === ApplyTo.ALL) {
-      createDto.productId = undefined;
-      createDto.categoryId = undefined;
-    }
-    if (createDto.applyTo === ApplyTo.PRODUCT) {
-      createDto.categoryId = undefined;
-    }
-    if (createDto.applyTo === ApplyTo.CATEGORY) {
-      createDto.productId = undefined;
-    }
-    if (createDto.discountType !== DiscountType.BUY_X_GET_DISCOUNT) {
-      createDto.minQuantity = undefined;
-    }
-
     const promotion = this.promotionRepository.create(createDto);
+    this.validateAndNormalize(promotion);
     return await this.promotionRepository.save(promotion);
+  }
+
+  private validateAndNormalize(promotion: Promotion) {
+    if (
+      validateSync(plainToInstance(CreatePromotionDto, promotion)).length ||
+      (promotion.isActive !== undefined &&
+        typeof promotion.isActive !== 'boolean')
+    )
+      throw new BadRequestException('Los datos de la promocion son invalidos');
+    const start = promotion.startDate.slice(0, 10);
+    const end = promotion.endDate.slice(0, 10);
+    if (start > end)
+      throw new BadRequestException(
+        'El rango de fechas de la promocion es invalido',
+      );
+    promotion.startDate = start;
+    promotion.endDate = end;
+    const value = Number(promotion.discountValue);
+    if (
+      !Number.isFinite(value) ||
+      value <= 0 ||
+      (promotion.discountType !== DiscountType.FIXED_AMOUNT && value > 100)
+    )
+      throw new BadRequestException(
+        'El descuento porcentual debe ser mayor a 0 y no superar 100',
+      );
+    if (promotion.discountType === DiscountType.BUY_X_GET_DISCOUNT) {
+      if (
+        !Number.isInteger(promotion.minQuantity) ||
+        Number(promotion.minQuantity) < 2
+      )
+        throw new BadRequestException(
+          'La promocion requiere una cantidad minima de 2 o mas',
+        );
+    } else promotion.minQuantity = null;
+
+    if (promotion.applyTo === ApplyTo.PRODUCT && !promotion.productId)
+      throw new BadRequestException('Selecciona el producto de la promocion');
+    if (promotion.applyTo === ApplyTo.CATEGORY && !promotion.categoryId)
+      throw new BadRequestException('Selecciona la categoria de la promocion');
+
+    // Clear both the FK and the eager relation so save cannot restore the old target.
+    if (promotion.applyTo !== ApplyTo.PRODUCT) {
+      promotion.productId = null;
+      promotion.product = null;
+    } else promotion.product = undefined;
+    if (promotion.applyTo !== ApplyTo.CATEGORY) {
+      promotion.categoryId = null;
+      promotion.category = null;
+    } else promotion.category = undefined;
   }
 
   /** Lista TODAS las promociones (panel de admin) */
@@ -52,8 +95,7 @@ export class PromotionsService {
    * Una promo es vigente si: isActive=true Y hoy está entre startDate y endDate.
    */
   async findActive(): Promise<Promotion[]> {
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
+    const todayStr = todayInLima();
 
     return await this.promotionRepository
       .createQueryBuilder('promotion')
@@ -77,6 +119,7 @@ export class PromotionsService {
   async update(id: number, updateDto: UpdatePromotionDto): Promise<Promotion> {
     const promotion = await this.findOne(id);
     Object.assign(promotion, updateDto);
+    this.validateAndNormalize(promotion);
     return await this.promotionRepository.save(promotion);
   }
 
@@ -141,14 +184,7 @@ export class PromotionsService {
     const repository = manager
       ? manager.getRepository(Promotion)
       : this.promotionRepository;
-    const today = new Date(
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/Lima',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(new Date()) + 'T00:00:00Z',
-    );
+    const today = todayInLima();
 
     const baseWhere = {
       isActive: true,

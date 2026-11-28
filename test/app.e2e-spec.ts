@@ -1,11 +1,7 @@
 import { OrdersController } from '../src/orders/controllers/orders.controller';
 import { OrdersService } from '../src/orders/service/orders.service';
 import { Test } from '@nestjs/testing';
-import {
-  ClassSerializerInterceptor,
-  INestApplication,
-  ValidationPipe,
-} from '@nestjs/common';
+import { ClassSerializerInterceptor, INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -19,6 +15,9 @@ import { RolesService } from '../src/roles/services/roles.service';
 import { ReservationsController } from '../src/reservations/controllers/reservations.controller';
 import { ReservationsService } from '../src/reservations/service/reservations.service';
 import { SensitiveDataInterceptor } from '../src/common/interceptors/sensitive-data.interceptor';
+import { createValidationPipe } from '../src/common/pipes/validation.pipe';
+import { CartController } from '../src/cart/controller/cart.controller';
+import { CartService } from '../src/cart/service/cart.service';
 
 describe('HTTP authorization and response protection', () => {
   let app: INestApplication<App>;
@@ -26,6 +25,10 @@ describe('HTTP authorization and response protection', () => {
   let active = true;
   const secret = 'isolated-test-secret-at-least-32-characters';
   const roles = { findAll: jest.fn().mockResolvedValue([]) };
+  const cart = {
+    addItemToCart: jest.fn().mockResolvedValue({ items: [] }),
+    updateItemQuantity: jest.fn().mockResolvedValue({ items: [] }),
+  };
   const reservations = {
     findAllAdmin: jest.fn().mockResolvedValue({
       data: [
@@ -45,7 +48,12 @@ describe('HTTP authorization and response protection', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [PassportModule, JwtModule.register({ secret })],
-      controllers: [RolesController, ReservationsController, OrdersController],
+      controllers: [
+        RolesController,
+        ReservationsController,
+        OrdersController,
+        CartController,
+      ],
       providers: [
         JwtStrategy,
         {
@@ -81,16 +89,11 @@ describe('HTTP authorization and response protection', () => {
         },
         { provide: RolesService, useValue: roles },
         { provide: ReservationsService, useValue: reservations },
+        { provide: CartService, useValue: cart },
       ],
     }).compile();
     app = module.createNestApplication<INestApplication<App>>();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     app.useGlobalInterceptors(
       new SensitiveDataInterceptor(),
       new ClassSerializerInterceptor(app.get(Reflector)),
@@ -102,6 +105,25 @@ describe('HTTP authorization and response protection', () => {
     await app.close();
   });
   const token = (id: number) => jwt.sign({ sub: id });
+  it.each([0, -1, 1.5, '2', null])(
+    'rejects cart quantity %p at the HTTP boundary',
+    async (quantity) => {
+      await request(app.getHttpServer())
+        .post('/cart/item')
+        .auth(token(1), { type: 'bearer' })
+        .send({ productId: '11111111-1111-4111-8111-111111111111', quantity })
+        .expect(400);
+      expect(cart.addItemToCart).not.toHaveBeenCalled();
+    },
+  );
+  it('validates the product ID on cart edits', async () => {
+    await request(app.getHttpServer())
+      .patch('/cart/item/not-a-uuid')
+      .auth(token(1), { type: 'bearer' })
+      .send({ quantity: 1 })
+      .expect(400);
+    expect(cart.updateItemQuantity).not.toHaveBeenCalled();
+  });
   it('returns 401 for anonymous role management', async () => {
     await request(app.getHttpServer()).get('/roles').expect(401);
   });

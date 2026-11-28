@@ -1,3 +1,4 @@
+import { priceBasket } from '../../common/pricing/basket-pricing';
 import {
   Injectable,
   NotFoundException,
@@ -11,7 +12,6 @@ import { PayOrderDto } from '../dto/pay-order.dto';
 import { CreateOrderDto } from '../dto/create-order.dto';
 import { UpdateOrderDto } from '../dto/update-order.dto';
 import { Order } from '../entities/order.entity';
-import { Product } from '../../products/entities/product.entity';
 import { OrderItem } from '../entities/order-item.entity';
 import { Reservation } from '../../reservations/entities/reservation.entity';
 import { ReservationStatus } from '../../reservations/enums/reservations.enums';
@@ -70,6 +70,7 @@ export class OrdersService {
             reservationId: reservation.id,
             status: In([
               OrderStatus.PENDING,
+              OrderStatus.FAILED,
               OrderStatus.PAID,
               OrderStatus.SHIPPED,
               OrderStatus.DELIVERED,
@@ -120,57 +121,26 @@ export class OrdersService {
           );
         }
 
-        if (
-          new Set(createOrderDto.items.map((item) => item.productId)).size !==
-          createOrderDto.items.length
-        )
+        const quote = await priceBasket(
+          queryRunner.manager,
+          createOrderDto.items,
+          this.promotionsService,
+          this.settings,
+          true,
+        );
+        if (!quote.meetsMinimum)
           throw new BadRequestException(
-            'Agrupa los productos repetidos en una sola linea',
+            'No se cumple el monto mínimo del pedido',
           );
-        const productIds = createOrderDto.items.map((item) => item.productId);
-        const products = await queryRunner.manager.find(Product, {
-          where: { id: In(productIds) },
-          relations: ['category'],
-          lock: { mode: 'pessimistic_write', tables: ['products'] },
-        });
-
-        const productsMap = new Map(products.map((p) => [p.id, p]));
-
-        for (const dtoItem of createOrderDto.items) {
-          const product = productsMap.get(dtoItem.productId);
-
-          if (!product) {
-            throw new BadRequestException(
-              `El producto con ID ${dtoItem.productId} no está disponible.`,
-            );
-          }
-          if (!product || !product.isActive || product.isAvailable === false) {
-            throw new BadRequestException(
-              `El producto/servicio no está disponible actualmente: ${product?.name || 'no disponible'}`,
-            );
-          }
-
-          const promotion =
-            await this.promotionsService.findActivePromotionForProduct(
-              product.id,
-              product.category?.id,
-              queryRunner.manager,
-            );
-          const price = promotion
-            ? this.promotionsService.calculateDiscountedPrice(
-                Number(product.price),
-                promotion,
-                dtoItem.quantity,
-              )
-            : Number(product.price);
-          totalAmount += (Math.round(price * 100) * dtoItem.quantity) / 100;
-
-          const orderItem = queryRunner.manager.create(OrderItem, {
-            productId: product.id,
-            quantity: dtoItem.quantity,
-            price,
-          });
-          orderItems.push(orderItem);
+        totalAmount = quote.total;
+        for (const item of quote.items) {
+          orderItems.push(
+            queryRunner.manager.create(OrderItem, {
+              productId: item.productId,
+              quantity: item.quantity,
+              price: item.unitPrice,
+            }),
+          );
         }
       }
 
@@ -180,17 +150,8 @@ export class OrdersService {
           { id: createOrderDto.reservationId },
         );
         totalAmount = Number(reservation.totalAmount);
-      } else {
-        const totals = await this.settings.totals(
-          totalAmount,
-          queryRunner.manager,
-        );
-        if (totals.subtotal < totals.minimum)
-          throw new BadRequestException(
-            'No se cumple el monto minimo del pedido',
-          );
-        totalAmount = totals.total;
       }
+
       const newOrder = queryRunner.manager.create(Order, {
         userId,
         totalAmount,

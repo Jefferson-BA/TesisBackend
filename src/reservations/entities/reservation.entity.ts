@@ -28,7 +28,7 @@ export class Reservation {
   user!: User;
 
   @Column({ type: 'date' })
-  eventDate!: Date;
+  eventDate!: string;
 
   @Column({ type: 'varchar', length: 50 })
   serviceStartTime!: string;

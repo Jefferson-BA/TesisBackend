@@ -1,5 +1,8 @@
 import { NestFactory, Reflector } from '@nestjs/core';
-import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
+import { ClassSerializerInterceptor } from '@nestjs/common';
+import { createValidationPipe } from './common/pipes/validation.pipe';
+import { createCorsOptions } from './common/config/cors.config';
+import { ConfigService } from '@nestjs/config';
 
 import { AppModule } from './app.module';
 import { SensitiveDataInterceptor } from './common/interceptors/sensitive-data.interceptor';
@@ -9,28 +12,11 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // ✅ Configuración de CORS habilitando Vercel y Localhost
-  app.enableCors({
-    origin: [
-      'https://tesis-frontend-gilt.vercel.app', // Dominio de tu frontend en Vercel
-      'http://localhost:4321', // Astro en local
-      'http://localhost:3000',
-    ],
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: true,
-  });
+  const env = app.get(ConfigService);
+  app.enableCors(createCorsOptions(env.get<string>('CORS_ORIGINS')));
 
   // ✅ Validaciones globales
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: {
-        enableImplicitConversion: true,
-      },
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
 
   // ✅ Interceptor global
   app.useGlobalInterceptors(

@@ -29,7 +29,7 @@ export class ListSuperadminUsersDto {
   @Transform(({ value }) => {
     if (value === 'true' || value === true) return true;
     if (value === 'false' || value === false) return false;
-    return undefined;
+    return value as unknown;
   })
   @IsBoolean()
   isActive?: boolean;

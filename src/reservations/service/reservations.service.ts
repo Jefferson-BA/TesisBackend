@@ -1,3 +1,4 @@
+import { priceBasket } from '../../common/pricing/basket-pricing';
 import {
   Injectable,
   BadRequestException,
@@ -7,7 +8,6 @@ import { DataSource, In, IsNull } from 'typeorm';
 import { instanceToPlain } from 'class-transformer';
 import { Reservation } from '../entities/reservation.entity';
 import { ReservationItem } from '../entities/reservation-item.entity';
-import { Product } from '../../products/entities/product.entity';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { UpdateReservationDto } from '../dto/update-reservation.dto';
 import { ReservationStatus } from '../enums/reservations.enums';
@@ -16,6 +16,7 @@ import { SettingsService } from '../../settings/settings.service';
 import { Order } from '../../orders/entities/order.entity';
 import { OrderStatus } from '../../orders/enums/order.enums';
 import { PaymentAttempt } from '../../payments/entities/payment-attempt.entity';
+import { todayInLima } from '../../common/utils/business-date.util';
 
 @Injectable()
 export class ReservationsService {
@@ -25,6 +26,10 @@ export class ReservationsService {
     private readonly settings: SettingsService,
   ) {}
   async createReservation(userId: number, dto: CreateReservationDto) {
+    if (dto.eventDate < todayInLima())
+      throw new BadRequestException(
+        'La fecha del evento no puede estar en el pasado',
+      );
     if (
       !dto.items.length ||
       dto.items.some((i) => !Number.isInteger(i.quantity) || i.quantity < 1) ||
@@ -34,49 +39,30 @@ export class ReservationsService {
     if (new Set(dto.items.map((i) => i.productId)).size !== dto.items.length)
       throw new BadRequestException('Agrupa los productos repetidos');
     return this.dataSource.transaction(async (manager) => {
-      const products = await manager.find(Product, {
-        where: { id: In(dto.items.map((i) => i.productId)) },
-        relations: ['category'],
-      });
-      let subtotalCents = 0;
-      const items: ReservationItem[] = [];
-      for (const item of dto.items) {
-        const product = products.find((p) => p.id === item.productId);
-        if (!product || !product.isActive || !product.isAvailable)
-          throw new BadRequestException('Producto no disponible');
-        const promotion = await this.promotions.findActivePromotionForProduct(
-          product.id,
-          product.category?.id,
-          manager,
-        );
-        const price = promotion
-          ? this.promotions.calculateDiscountedPrice(
-              Number(product.price),
-              promotion,
-              item.quantity,
-            )
-          : Number(product.price);
-        subtotalCents += Math.round(price * 100) * item.quantity;
-        items.push(
-          manager.create(ReservationItem, {
-            productId: product.id,
-            quantity: item.quantity,
-            price,
-          }),
-        );
-      }
-      const totals = await this.settings.totals(subtotalCents / 100, manager);
-      if (totals.subtotal < totals.minimum)
-        throw new BadRequestException('No se cumple el monto minimo');
+      const quote = await priceBasket(
+        manager,
+        dto.items,
+        this.promotions,
+        this.settings,
+      );
+      if (!quote.meetsMinimum)
+        throw new BadRequestException('No se cumple el monto mínimo');
+      const items = quote.items.map((item) =>
+        manager.create(ReservationItem, {
+          productId: item.productId,
+          quantity: item.quantity,
+          price: item.unitPrice,
+        }),
+      );
       const reservation = manager.create(Reservation, {
         userId,
-        eventDate: new Date(dto.eventDate),
+        eventDate: dto.eventDate,
         serviceStartTime: dto.serviceStartTime,
         guestsCount: dto.guestsCount,
         venueAddress: dto.venueAddress,
         city: dto.city,
         additionalNotes: dto.additionalNotes,
-        totalAmount: totals.total,
+        totalAmount: quote.total,
         status: ReservationStatus.PENDING_REVIEW,
         items,
         termsAcceptedAt: dto.acceptedTerms ? new Date() : undefined,
