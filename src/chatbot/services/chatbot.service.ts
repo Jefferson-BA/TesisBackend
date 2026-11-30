@@ -28,7 +28,7 @@ export class ChatbotService {
         available: p.isAvailable,
       }));
       const client = new OpenAI({
-        baseURL: 'https://openrouter.ai/api/v1',
+        baseURL: 'antdigital/lingdt-decision-fast-1.0:free',
         apiKey: key,
         timeout: 20_000,
         maxRetries: 0,
