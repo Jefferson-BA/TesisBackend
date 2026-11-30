@@ -14,6 +14,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       // Le decimos que busque el token en la cabecera (Header) 'Authorization'
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
+      algorithms: ['HS256'],
       // La misma clave secreta que usamos en auth.module
       secretOrKey: configService.getOrThrow<string>('JWT_SECRET'),
     });

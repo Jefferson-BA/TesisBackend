@@ -1,3 +1,4 @@
+import { SensitiveActionRateLimitGuard } from '../../auth/guards/sensitive-action-rate-limit.guard';
 import type { AuthenticatedRequest } from '../../auth/interfaces/authenticated-request.interface';
 import {
   Controller,
@@ -23,7 +24,7 @@ import { AdjustOrderAmountDto } from './dto/adjust-order-amount.dto';
 import { FinancialReportQueryDto } from './dto/financial-report-query.dto';
 
 @Controller('superadmin/finance')
-@UseGuards(AuthGuard('jwt'), RolesGuard)
+@UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
 @Roles('SUPERADMIN')
 export class SuperadminFinanceController {
   constructor(private readonly financeService: SuperadminFinanceService) {}

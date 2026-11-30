@@ -42,7 +42,7 @@ export class PromotionsController {
    */
   @Post()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('admin')
+  @Roles('ADMIN', 'SUPERADMIN')
   @HttpCode(HttpStatus.CREATED)
   create(@Body() createPromotionDto: CreatePromotionDto) {
     return this.promotionsService.create(createPromotionDto);
@@ -54,7 +54,7 @@ export class PromotionsController {
    */
   @Get()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('admin')
+  @Roles('ADMIN', 'SUPERADMIN')
   findAll() {
     return this.promotionsService.findAll();
   }
@@ -65,7 +65,7 @@ export class PromotionsController {
    */
   @Get(':id')
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('admin')
+  @Roles('ADMIN', 'SUPERADMIN')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.promotionsService.findOne(id);
   }
@@ -76,7 +76,7 @@ export class PromotionsController {
    */
   @Patch(':id')
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('admin')
+  @Roles('ADMIN', 'SUPERADMIN')
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updatePromotionDto: UpdatePromotionDto,
@@ -90,7 +90,7 @@ export class PromotionsController {
    */
   @Delete(':id')
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('admin')
+  @Roles('ADMIN', 'SUPERADMIN')
   @HttpCode(HttpStatus.OK)
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.promotionsService.remove(id);

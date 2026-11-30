@@ -32,10 +32,7 @@ describe('Chatbot catalog', () => {
     await expect(service.ask('Consulta')).resolves.toEqual({
       reply: 'Respuesta',
     });
-    const call = create.mock.calls[0][0] as {
-      messages: { content: string }[];
-      max_tokens: number;
-    };
+    const call = create.mock.calls[0][0];
     expect(call.messages[0].content).toContain('parcial: true');
     expect(call.messages[0].content).toContain('nunca afirmes que no se vende');
     expect(call.messages[0].content).toContain('pricePEN');

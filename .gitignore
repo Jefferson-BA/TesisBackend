@@ -3,7 +3,6 @@
 /node_modules
 /build
 
-package-lock.json
 # Logs
 logs
 *.log
@@ -42,6 +41,8 @@ lerna-debug.log*
 .env.test.local
 .env.production.local
 .env.local
+.env.*
+!.env.example
 
 # temp directory
 .temp

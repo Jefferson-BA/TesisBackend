@@ -17,9 +17,7 @@ export class PaymentAttempt {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column() orderId!: number;
   @Column({ type: 'varchar', length: 20, default: 'processing' }) status!:
-    | 'processing'
-    | 'succeeded'
-    | 'failed';
+    'processing' | 'succeeded' | 'failed';
   @Column({ type: 'int' }) amountCents!: number;
   @Column({ type: 'varchar', length: 255 }) email!: string;
   @Column({ type: 'varchar', nullable: true }) chargeId?: string;

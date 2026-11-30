@@ -10,6 +10,7 @@ import {
 
 export class SignupDto {
   @IsString({ message: 'El nombre debe ser texto' })
+  @MaxLength(150)
   @IsNotEmpty({ message: 'El nombre es obligatorio' })
   name!: string;
 
@@ -28,6 +29,7 @@ export class SignupDto {
   // 🟢 ¡LA SOLUCIÓN AQUÍ! Declaramos el teléfono para que NestJS NO lo elimine
   @IsOptional()
   @IsString({ message: 'El teléfono debe ser una cadena de texto válido' })
+  @MaxLength(20)
   phone?: string;
 
   // Siendo un e-commerce para empresas (restaurantes/parrillas),

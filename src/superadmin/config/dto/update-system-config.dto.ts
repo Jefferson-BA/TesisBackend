@@ -9,7 +9,7 @@ export class UpdateSystemConfigDto {
   @IsString()
   description?: string;
 
-  @IsOptional()
+  @IsNotEmpty()
   @IsString()
-  superadminPassword?: string;
+  superadminPassword!: string;
 }

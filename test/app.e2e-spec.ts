@@ -18,6 +18,10 @@ import { SensitiveDataInterceptor } from '../src/common/interceptors/sensitive-d
 import { createValidationPipe } from '../src/common/pipes/validation.pipe';
 import { CartController } from '../src/cart/controller/cart.controller';
 import { CartService } from '../src/cart/service/cart.service';
+import { PromotionsController } from '../src/promotions/controllers/promotions.controller';
+import { PromotionsService } from '../src/promotions/services/promotions.service';
+import { DashboardController } from '../src/dashboard/controllers/dashboard.controller';
+import { DashboardService } from '../src/dashboard/services/dashboard.service';
 
 describe('HTTP authorization and response protection', () => {
   let app: INestApplication<App>;
@@ -53,6 +57,8 @@ describe('HTTP authorization and response protection', () => {
         ReservationsController,
         OrdersController,
         CartController,
+        PromotionsController,
+        DashboardController,
       ],
       providers: [
         JwtStrategy,
@@ -90,6 +96,16 @@ describe('HTTP authorization and response protection', () => {
         { provide: RolesService, useValue: roles },
         { provide: ReservationsService, useValue: reservations },
         { provide: CartService, useValue: cart },
+        {
+          provide: PromotionsService,
+          useValue: { findAll: jest.fn().mockResolvedValue([]) },
+        },
+        {
+          provide: DashboardService,
+          useValue: {
+            getDashboardStats: jest.fn().mockResolvedValue({ cards: {} }),
+          },
+        },
       ],
     }).compile();
     app = module.createNestApplication<INestApplication<App>>();
@@ -105,6 +121,21 @@ describe('HTTP authorization and response protection', () => {
     await app.close();
   });
   const token = (id: number) => jwt.sign({ sub: id });
+  it.each(['/promotions', '/admin/dashboard/stats'])(
+    'allows both administrative roles and blocks customers on %s',
+    async (path) => {
+      await request(app.getHttpServer()).get(path).expect(401);
+      await request(app.getHttpServer())
+        .get(path)
+        .auth(token(1), { type: 'bearer' })
+        .expect(403);
+      for (const id of [2, 3])
+        await request(app.getHttpServer())
+          .get(path)
+          .auth(token(id), { type: 'bearer' })
+          .expect(200);
+    },
+  );
   it.each([0, -1, 1.5, '2', null])(
     'rejects cart quantity %p at the HTTP boundary',
     async (quantity) => {

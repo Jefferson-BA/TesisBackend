@@ -1,3 +1,4 @@
+import { SensitiveActionRateLimitGuard } from '../../auth/guards/sensitive-action-rate-limit.guard';
 import type { AuthenticatedRequest } from '../../auth/interfaces/authenticated-request.interface';
 import {
   Controller,
@@ -34,7 +35,7 @@ export class SuperadminConfigController {
    * 📋 Listar configuraciones del sistema (Protegido Superadmin)
    */
   @Get()
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
   @Roles('SUPERADMIN')
   findAll() {
     return this.configService.findAll();
@@ -44,7 +45,7 @@ export class SuperadminConfigController {
    * 🔍 Consultar configuración específica (Protegido Superadmin)
    */
   @Get(':key')
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
   @Roles('SUPERADMIN')
   findOne(@Param('key') key: string) {
     return this.configService.findOne(key);
@@ -54,7 +55,7 @@ export class SuperadminConfigController {
    * ✏️ Actualizar configuración o llave API (Protegido Superadmin)
    */
   @Patch(':key')
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
   @Roles('SUPERADMIN')
   update(
     @Param('key') key: string,
@@ -69,7 +70,7 @@ export class SuperadminConfigController {
    * 🚨 Toggle modo mantenimiento (Protegido Superadmin)
    */
   @Post('maintenance-mode/toggle')
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
   @Roles('SUPERADMIN')
   toggleMaintenance(
     @Body() dto: ToggleMaintenanceDto,

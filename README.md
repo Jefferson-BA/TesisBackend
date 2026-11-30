@@ -2,7 +2,7 @@
 
 ## Conexion con el frontend
 
-Este backend se comunica con `C:/Miproyect/frontend/frontend`. El navegador usa
+Este backend se comunica con `C:/Miproyect/frontend`. El navegador usa
 `/api/session` para la sesion y `/api/backend/*` para las operaciones de negocio;
 Astro reenvia esas peticiones a Nest con el JWT de una cookie HttpOnly.
 
@@ -104,7 +104,7 @@ Ejecutar migraciones, `npm run build` y `npm run start:prod`. La salida de entra
 
 ## Conexión con el frontend y cotización compartida
 
-El frontend se encuentra en `C:/Miproyect/frontend/frontend`. Se conserva como repositorio independiente; Astro conecta mediante `API_URL` y su proxy `/api/backend`. Para iniciar ambos desde este repositorio: `npm run dev:full`. Si la ubicación cambia, configurar `FRONTEND_PROJECT_DIR`. Los procesos creados por ese comando se detienen juntos con Ctrl+C.
+El frontend se encuentra en `C:/Miproyect/frontend`. Se conserva como repositorio independiente; Astro conecta mediante `API_URL` y su proxy `/api/backend`. Para iniciar ambos desde este repositorio: `npm run dev:full`. Si la ubicación cambia, configurar `FRONTEND_PROJECT_DIR`. Los procesos creados por ese comando se detienen juntos con Ctrl+C.
 
 `CORS_ORIGINS` acepta los orígenes públicos del frontend separados por comas, sin rutas. No controla la autorización: las rutas privadas siguen exigiendo JWT y rol. Los valores privados de API se configuran en el servidor Astro, nunca en variables `PUBLIC_`.
 
@@ -120,3 +120,36 @@ Las validaciones del servidor comprueban fecha/hora de reservas, cantidades, pro
 `GET /settings/public` expone exclusivamente `phone`, `email` y `address`, leídos de `SUPPORT_PHONE`, `SUPPORT_EMAIL` y `SUPPORT_ADDRESS`. Ninguna credencial de integración se incluye. Las configuraciones guardadas en base tienen prioridad sobre el entorno. El endpoint de contacto sigue disponible por GET durante mantenimiento. Los valores iniciales nuevos no inventan un teléfono; verificar los valores de demostración que ya existan en la base.
 
 El frontend incluye `npm run check:connections` para contrastar llamadas API con controladores Nest y enlaces con páginas Astro. No elimina ni considera huérfanas las rutas del backend destinadas a otros clientes; tampoco comprueba la disponibilidad de proveedores externos.
+
+## Integracion y seguridad (30 de noviembre de 2026)
+
+Los scripts detectan tanto las carpetas hermanas `frontend` y `backend` como
+la estructura anterior anidada. Se conservan las variables `FRONTEND_PROJECT_DIR`
+y `BACKEND_PROJECT_DIR` para ubicaciones personalizadas.
+
+La aplicacion y el CLI de migraciones comparten `databaseOptions`: TLS remoto
+con validacion del certificado y sincronizacion automatica desactivada en la nube.
+Para una CA privada se admite `DB_SSL_CA`; nunca se desactiva su verificacion.
+
+Login y registro limitan a 20 solicitudes por cuenta y minuto y a 300 solicitudes
+por IP y minuto, por proceso. El chatbot conserva su limite de 10 por IP y minuto
+mediante la misma utilidad. Las replicas requieren un limite compartido en el
+proxy o gateway. No se confia en X-Forwarded-For enviado por el cliente.
+
+ADMIN y SUPERADMIN pueden gestionar promociones y consultar el dashboard;
+usuarios sin esos roles reciben 403. Roles, configuracion privada y operaciones
+financieras mantienen sus restricciones de SUPERADMIN. El frontend conserva el
+destino interno al iniciar sesion y valida tanto el origen como el rol antes de
+redirigir. La cookie de sesion sigue siendo HttpOnly.
+
+Se aplico `AdminArchiveReservations1793800000001` a la base Neon configurada.
+Las tres migraciones quedaron registradas sin pendientes; los conteos de usuarios,
+pedidos, reservas e intentos de pago y el total de pedidos permanecieron iguales.
+Estas comprobaciones corresponden a la ejecucion, no al estado futuro de la BD.
+
+La actualizacion de cualquier configuracion exige `superadminPassword`, incluso
+si no es secreta. Las escrituras de configuracion, usuarios y finanzas de
+SUPERADMIN tienen un limite adicional de 20 por identidad y minuto. El perfil
+propio solo permite datos de contacto: el cambio de contrasena no se acepta
+mediante `PATCH /users/profile`. JWT admite explicitamente HS256.
+Swagger esta desactivado en produccion salvo `SWAGGER_ENABLED=true`.

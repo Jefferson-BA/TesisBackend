@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { databaseOptions } from './common/config/database.config';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -43,41 +44,17 @@ import { MaintenanceGuard } from './settings/maintenance.guard';
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const dbUrl = configService.get<string>('DATABASE_URL');
-        const isSync =
-          (configService.get<string>('TYPEORM_SYNC') || '').toLowerCase() ===
-          'true';
-
-        // Conexión para Producción / Staging (Usa DATABASE_URL de Neon con SSL)
-        if (dbUrl) {
-          return {
-            type: 'postgres',
-            url: dbUrl,
-            autoLoadEntities: true,
-            synchronize: isSync,
-            ssl: {
-              rejectUnauthorized: false, // Obligatorio para Neon
-            },
-          };
-        }
-
-        // Conexión para Desarrollo Local (Usa variables individuales)
-        const host = configService.get<string>('DB_HOST', 'localhost');
-        const isNeonHost = host.includes('neon.tech');
-
-        return {
-          type: 'postgres',
-          host: host,
-          port: configService.get<number>('DB_PORT', 5432),
-          username: configService.get<string>('DB_USERNAME', 'postgres'),
-          password: configService.get<string>('DB_PASSWORD'),
-          database: configService.get<string>('DB_NAME'),
-          autoLoadEntities: true,
-          synchronize: isSync,
-          ssl: isNeonHost ? { rejectUnauthorized: false } : false,
-        };
-      },
+      useFactory: (configService: ConfigService) => ({
+        ...databaseOptions((key) => configService.get<string>(key)),
+        autoLoadEntities: true,
+        synchronize:
+          !configService.get<string>('DATABASE_URL') &&
+          ['localhost', '127.0.0.1', '::1'].includes(
+            configService.get<string>('DB_HOST', 'localhost'),
+          ) &&
+          configService.get<string>('TYPEORM_SYNC', '').toLowerCase() ===
+            'true',
+      }),
     }),
 
     SettingsModule,

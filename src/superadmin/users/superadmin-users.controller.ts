@@ -1,3 +1,4 @@
+import { SensitiveActionRateLimitGuard } from '../../auth/guards/sensitive-action-rate-limit.guard';
 import type { AuthenticatedRequest } from '../../auth/interfaces/authenticated-request.interface';
 import {
   Controller,
@@ -22,7 +23,7 @@ import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { SuperadminUpdateUserDto } from './dto/superadmin-update-user.dto';
 
 @Controller('superadmin/users')
-@UseGuards(AuthGuard('jwt'), RolesGuard)
+@UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
 @Roles('SUPERADMIN')
 export class SuperadminUsersController {
   constructor(

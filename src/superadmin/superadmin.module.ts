@@ -1,3 +1,4 @@
+import { SensitiveActionRateLimitGuard } from '../auth/guards/sensitive-action-rate-limit.guard';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -41,6 +42,7 @@ import { SuperadminConfigController } from './config/superadmin-config.controlle
     SuperadminConfigController,
   ],
   providers: [
+    SensitiveActionRateLimitGuard,
     SuperadminAuditService,
     SuperadminUsersService,
     SuperadminFinanceService,

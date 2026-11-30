@@ -10,7 +10,7 @@ export class DashboardController {
 
   @Get('stats') // El endpoint final será: GET /admin/dashboard/stats
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('admin')
+  @Roles('ADMIN', 'SUPERADMIN')
   getStats() {
     return this.dashboardService.getDashboardStats();
   }

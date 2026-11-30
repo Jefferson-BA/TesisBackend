@@ -6,7 +6,9 @@ const { resolve } = require('node:path');
 const backend = resolve(__dirname, '..');
 const frontend = resolve(
   process.env.FRONTEND_PROJECT_DIR ||
-    resolve(backend, '..', '..', 'frontend', 'frontend'),
+    (existsSync(resolve(backend, '..', 'frontend', 'package.json'))
+      ? resolve(backend, '..', 'frontend')
+      : resolve(backend, '..', '..', 'frontend', 'frontend')),
 );
 const npm = process.env.npm_execpath;
 if (!npm || !existsSync(resolve(frontend, 'package.json'))) {
@@ -58,7 +60,15 @@ for (const [cwd, script] of [
     cwd,
     stdio: 'inherit',
     windowsHide: true,
-    env: cwd === frontend ? { ...process.env, API_URL: localBackendURL, PUBLIC_API_URL: localBackendURL, PUBLIC_ASSET_URL: localBackendURL } : process.env,
+    env:
+      cwd === frontend
+        ? {
+            ...process.env,
+            API_URL: localBackendURL,
+            PUBLIC_API_URL: localBackendURL,
+            PUBLIC_ASSET_URL: localBackendURL,
+          }
+        : process.env,
   });
   children.push(child);
   child.on('error', (error) => {

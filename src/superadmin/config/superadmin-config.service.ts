@@ -243,18 +243,11 @@ export class SuperadminConfigService implements OnModuleInit {
       );
     }
 
-    // Si es secreto, exigir contraseña de superadmin
-    let superadmin: User | null = null;
-    if (config.isSecret) {
-      superadmin = await this.verifySuperadminPassword(
-        superadminId,
-        dto.superadminPassword,
-      );
-    } else {
-      superadmin = await this.userRepository.findOne({
-        where: { id: superadminId },
-      });
-    }
+    // All configuration changes affect the system and require fresh confirmation.
+    const superadmin = await this.verifySuperadminPassword(
+      superadminId,
+      dto.superadminPassword,
+    );
 
     const previousValue = config.isSecret
       ? this.maskSensitiveValue(config.value)

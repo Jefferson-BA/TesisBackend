@@ -5,6 +5,7 @@ import {
   Body,
   Patch,
   Param,
+  ParseUUIDPipe,
   Delete,
   UseGuards,
 } from '@nestjs/common';
@@ -32,7 +33,7 @@ export class CategoriesController {
   }
 
   @Get(':id') // 🔓 Público
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.categoriesService.findOne(id);
   }
 
@@ -40,7 +41,7 @@ export class CategoriesController {
   @UseGuards(AuthGuard('jwt'), RolesGuard) // 🛡️ Protegido
   @Roles('ADMIN', 'SUPERADMIN')
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateCategoryDto: UpdateCategoryDto,
   ) {
     return this.categoriesService.update(id, updateCategoryDto);
@@ -49,7 +50,7 @@ export class CategoriesController {
   @Delete(':id')
   @UseGuards(AuthGuard('jwt'), RolesGuard) // 🛡️ Protegido
   @Roles('ADMIN', 'SUPERADMIN')
-  remove(@Param('id') id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.categoriesService.remove(id);
   }
 }

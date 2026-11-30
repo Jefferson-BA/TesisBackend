@@ -58,7 +58,7 @@ describe('Cotización compartida', () => {
     const { quote, promotions } = setup();
     promotions.findActivePromotionForProduct.mockResolvedValue({
       id: 1,
-    } as never);
+    });
     expect(await quote()).toMatchObject({
       subtotal: 80,
       tax: 14.4,

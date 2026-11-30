@@ -1,3 +1,4 @@
+import { UpdateProfileDto } from '../users/dto/update-profile.dto';
 import { UsersController } from '../users/controllers/users.controller';
 import { instanceToPlain, plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -112,6 +113,20 @@ describe('Security regressions', () => {
       ).toBeGreaterThan(0);
     },
   );
+  it('forbids password reset and role escalation through self-service profile edits', async () => {
+    const dto = plainToInstance(UpdateProfileDto, {
+      name: 'Customer',
+      password: 'attacker-password',
+      roleId: 3,
+    });
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    expect(errors.map((error) => error.property)).toEqual(
+      expect.arrayContaining(['password', 'roleId']),
+    );
+  });
   it('rejects inactive users and obtains current permissions from the database', async () => {
     const users = { findActiveById: jest.fn().mockResolvedValue(null) };
     const strategy = new JwtStrategy(

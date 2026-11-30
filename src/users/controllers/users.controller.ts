@@ -1,3 +1,4 @@
+import { UpdateProfileDto } from '../dto/update-profile.dto';
 import type { AuthenticatedRequest } from '../../auth/interfaces/authenticated-request.interface';
 import {
   Controller,
@@ -6,6 +7,7 @@ import {
   Body,
   Patch,
   Param,
+  ParseIntPipe,
   Delete,
   UseInterceptors,
   ClassSerializerInterceptor,
@@ -30,7 +32,7 @@ export class UsersController {
   @Patch('profile')
   async updateProfile(
     @Req() req: AuthenticatedRequest,
-    @Body() updateUserDto: UpdateUserDto,
+    @Body() updateUserDto: UpdateProfileDto,
   ) {
     // Tu JwtStrategy inyecta los datos decodificados en req.user
     const userId = req.user.id;
@@ -51,19 +53,22 @@ export class UsersController {
 
   @Get(':id')
   @Roles('ADMIN', 'SUPERADMIN')
-  findOne(@Param('id') id: string) {
-    return this.usersService.findOne(+id);
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.findOne(id);
   }
 
   @Patch(':id')
   @Roles('SUPERADMIN')
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.usersService.update(+id, updateUserDto);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateUserDto: UpdateUserDto,
+  ) {
+    return this.usersService.update(id, updateUserDto);
   }
 
   @Delete(':id')
   @Roles('SUPERADMIN')
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(+id);
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.remove(id);
   }
 }
