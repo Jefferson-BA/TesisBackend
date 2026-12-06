@@ -1,5 +1,41 @@
 import { QueryRunner, Table, TableColumn, TableIndex } from 'typeorm';
 import { SecurityAndPayments1793740000000 } from '../migrations/1793740000000-SecurityAndPayments';
+import { RevokedSessions1796055000000 } from '../migrations/1796055000000-RevokedSessions';
+
+describe('Session revocation migration', () => {
+  it('creates only the hashed revocation store and its expiry index', async () => {
+    const runner = {
+      hasTable: jest.fn().mockResolvedValue(false),
+      createTable: jest.fn((table: Table) => Promise.resolve(table)),
+      createIndex: jest.fn(),
+      query: jest.fn(),
+    };
+    await new RevokedSessions1796055000000().up(
+      runner as unknown as QueryRunner,
+    );
+    const table = runner.createTable.mock.calls[0][0];
+    expect(table.name).toBe('revoked_sessions');
+    expect(table.columns.find((column) => column.name === 'id')).toMatchObject({
+      length: '64',
+      isPrimary: true,
+    });
+    expect(
+      table.columns.find((column) => column.name === 'expiresAt')?.type,
+    ).toBe('timestamptz');
+    expect(runner.query).not.toHaveBeenCalled();
+  });
+  it('preserves an existing revocation store', async () => {
+    const runner = {
+      hasTable: jest.fn().mockResolvedValue(true),
+      createTable: jest.fn(),
+      createIndex: jest.fn(),
+    };
+    await new RevokedSessions1796055000000().up(
+      runner as unknown as QueryRunner,
+    );
+    expect(runner.createTable).not.toHaveBeenCalled();
+  });
+});
 
 describe('Security and payments migration', () => {
   it('creates missing runtime tables and the active-payment uniqueness constraint', async () => {

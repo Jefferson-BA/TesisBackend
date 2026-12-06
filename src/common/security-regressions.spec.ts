@@ -15,6 +15,7 @@ import { UpdateOrderDto } from '../orders/dto/update-order.dto';
 import { UpdateReservationDto } from '../reservations/dto/update-reservation.dto';
 import { User } from '../users/entities/user.entity';
 import { removeSensitiveData } from './interceptors/sensitive-data.interceptor';
+import { SessionsService } from '../auth/services/sessions.service';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { UsersService } from '../users/services/users.service';
 import { ConfigService } from '@nestjs/config';
@@ -132,6 +133,9 @@ describe('Security regressions', () => {
     const strategy = new JwtStrategy(
       new ConfigService({ JWT_SECRET: 'a'.repeat(32) }),
       users as unknown as UsersService,
+      {
+        isRevoked: jest.fn().mockResolvedValue(false),
+      } as unknown as SessionsService,
     );
     await expect(strategy.validate({ sub: 1 })).rejects.toThrow(
       UnauthorizedException,

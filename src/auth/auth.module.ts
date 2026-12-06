@@ -5,6 +5,9 @@ import { AuthService } from './services/auth.service';
 import { AuthController } from './controllers/auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy'; // 👈 Importa esto
 import { AuthRateLimitGuard } from './guards/auth-rate-limit.guard';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { RevokedSession } from './entities/revoked-session.entity';
+import { SessionsService } from './services/sessions.service';
 
 // Importamos los módulos para reutilizar sus servicios
 import { UsersModule } from '../users/users.module';
@@ -12,6 +15,7 @@ import { RolesModule } from '../roles/roles.module';
 
 @Module({
   imports: [
+    TypeOrmModule.forFeature([RevokedSession]),
     UsersModule, // 👈 Para poder buscar y crear usuarios
     RolesModule, // 👈 Para buscar el rol 'user' por defecto
 
@@ -27,6 +31,6 @@ import { RolesModule } from '../roles/roles.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, AuthRateLimitGuard],
+  providers: [AuthService, JwtStrategy, AuthRateLimitGuard, SessionsService],
 })
 export class AuthModule {}

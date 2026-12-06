@@ -2,6 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   InternalServerErrorException,
+  BadRequestException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
@@ -11,6 +12,10 @@ import { RoleType } from '../../roles/enums/role-type.enum';
 
 import { SignupDto } from '../dto/signup.dto';
 import { LoginDto } from '../dto/login.dto';
+import { AcceptConsentDto } from '../dto/accept-consent.dto';
+import { randomUUID } from 'node:crypto';
+import { User } from '../../users/entities/user.entity';
+import { profileStatus } from '../../users/utils/profile-status';
 
 @Injectable()
 export class AuthService {
@@ -32,12 +37,14 @@ export class AuthService {
       );
     }
 
-    // 🟢 EXCELENTE: El operador spread (...) arrastra name, email, password Y EL PHONE de forma automática
+    const acceptedAt = new Date();
     const newUser = await this.usersService.create({
       ...signupDto,
       roleId: role.id,
-      termsAcceptedAt: signupDto.acceptedTerms ? new Date() : undefined,
-      privacyAcceptedAt: signupDto.acceptedPrivacy ? new Date() : undefined,
+      termsAcceptedAt:
+        signupDto.acceptedTerms === true ? acceptedAt : undefined,
+      privacyAcceptedAt:
+        signupDto.acceptedPrivacy === true ? acceptedAt : undefined,
     });
 
     return {
@@ -50,15 +57,15 @@ export class AuthService {
     const user = await this.usersService.findActiveById(userId);
     if (!user) throw new UnauthorizedException('La cuenta no está disponible');
     return {
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role.name,
-        phone: user.phone || '',
-        address: user.address || '',
-      },
+      user: this.publicUser(user),
     };
+  }
+
+  async acceptConsent(userId: number, consent: AcceptConsentDto) {
+    if (consent.acceptedTerms !== true || consent.acceptedPrivacy !== true)
+      throw new BadRequestException('Se requiere aceptacion explicita');
+    await this.usersService.acceptConsent(userId);
+    return this.getProfile(userId);
   }
 
   // ==========================
@@ -80,6 +87,7 @@ export class AuthService {
     const userRoleName = user.role?.name || 'user';
 
     const payload = {
+      jti: randomUUID(),
       sub: user.id,
       email: user.email,
       role: userRoleName,
@@ -87,13 +95,23 @@ export class AuthService {
 
     return {
       access_token: this.jwtService.sign(payload),
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: userRoleName,
-        phone: user.phone || '',
-      },
+      user: this.publicUser(user),
+    };
+  }
+
+  private publicUser(user: User) {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role?.name || 'user',
+      phone: user.phone || '',
+      address: user.address || '',
+      ...profileStatus(user),
+      acceptedTerms: user.termsAcceptedAt != null,
+      acceptedPrivacy: user.privacyAcceptedAt != null,
+      termsAcceptedAt: user.termsAcceptedAt?.toISOString() ?? null,
+      privacyAcceptedAt: user.privacyAcceptedAt?.toISOString() ?? null,
     };
   }
 }

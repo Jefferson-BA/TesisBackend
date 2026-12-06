@@ -30,7 +30,13 @@ describe('AuthService.getProfile', () => {
         email: 'ana@example.com',
         phone: '999888777',
         address: 'Av. Principal 123',
+        profileComplete: true,
+        missingProfileFields: [],
         role: 'user',
+        acceptedTerms: false,
+        acceptedPrivacy: false,
+        termsAcceptedAt: null,
+        privacyAcceptedAt: null,
       },
     });
     expect(findActiveById).toHaveBeenCalledWith(1);

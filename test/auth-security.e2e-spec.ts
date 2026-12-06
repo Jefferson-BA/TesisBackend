@@ -1,3 +1,4 @@
+import { SessionsService } from '../src/auth/services/sessions.service';
 import { Test } from '@nestjs/testing';
 import { INestApplication, UnauthorizedException } from '@nestjs/common';
 import request from 'supertest';
@@ -18,7 +19,11 @@ describe('Authentication abuse protection over HTTP', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [AuthRateLimitGuard, { provide: AuthService, useValue: auth }],
+      providers: [
+        AuthRateLimitGuard,
+        { provide: AuthService, useValue: auth },
+        { provide: SessionsService, useValue: {} },
+      ],
     }).compile();
     app = module.createNestApplication();
     app.useGlobalPipes(createValidationPipe());

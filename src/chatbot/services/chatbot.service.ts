@@ -28,14 +28,15 @@ export class ChatbotService {
         available: p.isAvailable,
       }));
       const client = new OpenAI({
-        baseURL: 'antdigital/lingdt-decision-fast-1.0:free',
+        baseURL: 'https://openrouter.ai/api/v1',
         apiKey: key,
         timeout: 20_000,
         maxRetries: 0,
       });
       const response = await client.chat.completions.create({
-        model: this.config.getOrThrow<string>('OPENROUTER_MODEL'),
+        model: this.config.get<string>('OPENROUTER_MODEL', 'openrouter/free'),
         max_tokens: 500,
+        reasoning_effort: 'none',
         messages: [
           {
             role: 'system',

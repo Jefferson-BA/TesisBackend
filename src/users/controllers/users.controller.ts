@@ -1,4 +1,6 @@
 import { UpdateProfileDto } from '../dto/update-profile.dto';
+import { instanceToPlain } from 'class-transformer';
+import { profileStatus } from '../utils/profile-status';
 import type { AuthenticatedRequest } from '../../auth/interfaces/authenticated-request.interface';
 import {
   Controller,
@@ -22,6 +24,8 @@ import { PaginationDto } from '../../common/dtos/pagination.dto';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { AuthGuard } from '@nestjs/passport';
+import { DeleteUserDto } from '../dto/delete-user.dto';
+import { SensitiveActionRateLimitGuard } from '../../auth/guards/sensitive-action-rate-limit.guard';
 
 @Controller('users')
 @UseInterceptors(ClassSerializerInterceptor)
@@ -36,7 +40,8 @@ export class UsersController {
   ) {
     // Tu JwtStrategy inyecta los datos decodificados en req.user
     const userId = req.user.id;
-    return this.usersService.update(userId, updateUserDto);
+    const user = await this.usersService.update(userId, updateUserDto);
+    return { ...instanceToPlain(user), ...profileStatus(user) };
   }
 
   @Post()
@@ -68,7 +73,12 @@ export class UsersController {
 
   @Delete(':id')
   @Roles('SUPERADMIN')
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.usersService.remove(id);
+  @UseGuards(SensitiveActionRateLimitGuard)
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: DeleteUserDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.usersService.remove(id, req.user.id, dto.superadminPassword);
   }
 }

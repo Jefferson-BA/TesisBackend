@@ -1,5 +1,155 @@
 # Backend de comercio y reservas
 
+## Notificaciones
+
+La campanita dispone de persistencia por cuenta, bienvenida unica, recordatorio
+de perfil y avisos de cambios efectivos de reservas. Requiere la migracion
+`1796660000000-Notifications`. Contrato REST, campos de perfil, transacciones,
+operaciones cubiertas y pruebas: [docs/notifications.md](docs/notifications.md).
+
+## Consentimiento por cuenta: contrato para el frontend
+
+La fuente de verdad son las columnas existentes `users.termsAcceptedAt` y
+`users.privacyAcceptedAt`. `POST /auth/signup` solo registra la fecha del servidor
+cuando recibe `acceptedTerms: true` y `acceptedPrivacy: true` como booleanos;
+la validacion rechaza registros sin ambas aceptaciones explicitas.
+
+`POST /auth/login` y `GET /auth/profile` devuelven dentro de `user`:
+
+```json
+{
+  "acceptedTerms": true,
+  "acceptedPrivacy": true,
+  "termsAcceptedAt": "2026-11-30T15:00:00.000Z",
+  "privacyAcceptedAt": "2026-11-30T15:00:00.000Z"
+}
+```
+
+Las fechas son cadenas ISO 8601 o `null`. Cada booleano se deriva de su fecha
+correspondiente: sin registro se devuelve `false` y `null`. La aceptacion de un
+documento no implica la del otro. Login, perfil y logout no reescriben estas fechas.
+
+El frontend debe conservar estos cuatro campos en el usuario de sesion, tanto al
+iniciar sesion como al recuperar el perfil. Debe consultar cada booleano en lugar
+de inicializar siempre las casillas a `false`. Estas respuestas no son una nueva
+aceptacion y no autorizan a inferir consentimiento por tener una cuenta.
+
+No se infiere consentimiento desde reservas ni se marca a cuentas sin evidencia.
+El seed de nuevas cuentas administrativas tampoco marca aceptacion automaticamente.
+Las fechas existentes de la cuenta se conservan.
+
+La migracion `1796580000000-UserConsents` crea `user_consents`, relacionada con
+`users` mediante `userId`. Tiene una fila por documento (`terms` o `privacy`),
+con `acceptedAt` y clave primaria `(userId, document)`. Copia exclusivamente
+las fechas ya registradas en cada cuenta; una fecha nula no genera una fila.
+Un trigger registra futuras aceptaciones en la misma transaccion que escribe
+la cuenta, tanto en signup como para cuentas existentes. No sustituye las
+fechas de primera aceptacion. Las columnas de `users` siguen siendo la fuente
+del contrato de login y perfil; el registro relacionado sirve de evidencia.
+
+`POST /auth/consent`, protegido con el JWT de la cuenta, recibe:
+
+```json
+{ "acceptedTerms": true, "acceptedPrivacy": true }
+```
+
+Guarda solo las fechas que falten, de forma atomica, y devuelve `{ "user": ... }`
+con el mismo contrato de perfil. Repetirlo conserva las primeras fechas.
+No recibe `userId`, no permite aceptar por otra cuenta y rechaza valores falsos,
+cadenas o campos faltantes. Solo debe llamarse tras la aceptacion explicita.
+
+El login requiere correo y contrasena, no casillas. Si el formulario bloquea
+el envio antes de llamar a `/auth/login`, ese bloqueo debe corregirse en el
+frontend: autenticar primero, consultar el estado devuelto y solicitar solo
+el consentimiento faltante. No consultar ni exponer el consentimiento de una
+cuenta por correo antes de autenticarla. Crear la tabla no modifica el formulario.
+
+`npm run test:e2e -- --runInBand consent.e2e-spec.ts` prueba el flujo HTTP con
+servicios reales y un repositorio aislado que rehidrata las cuentas en cada lectura.
+Comprueba la persistencia entre sesiones sin escribir en la base de trabajo.
+
+La prueba optativa contra PostgreSQL local comprueba el trigger, los registros
+relacionados y la conservacion de fechas. Requiere aplicar la migracion y tener
+roles inicializados. Las cuentas de prueba se revierten al finalizar:
+
+```powershell
+$env:RUN_POSTGRES_CONSENT_TESTS='true'
+npm.cmd run test:e2e -- --runInBand consent-postgres.e2e-spec.ts
+Remove-Item Env:RUN_POSTGRES_CONSENT_TESTS
+```
+
+## Separar la base local de produccion
+
+El backend y la CLI de migraciones usan la misma configuracion. Una
+`DATABASE_URL` no vacia tiene prioridad sobre `DB_HOST`, `DB_PORT`, `DB_USERNAME`,
+`DB_PASSWORD` y `DB_NAME`. Cambiar solo `DB_HOST` no cambia el destino si sigue
+configurada una URL remota. Las variables del proceso tambien tienen prioridad
+sobre los valores del archivo `.env`.
+
+Para desarrollo, guardar en el `.env` de este backend (una variable por linea,
+sin barras invertidas al final):
+
+```dotenv
+NODE_ENV=development
+DATABASE_URL=
+DB_HOST=localhost
+DB_PORT=5432
+DB_USERNAME=postgres
+DB_PASSWORD=REEMPLAZAR_POR_CLAVE_LOCAL
+DB_NAME=restaurantdb
+DB_SSL=false
+TYPEORM_SYNC=false
+CORS_ORIGINS=http://localhost:4321,http://127.0.0.1:4321
+JWT_SECRET=REEMPLAZAR_POR_SECRETO_ALEATORIO_DE_AL_MENOS_32_CARACTERES
+```
+
+Crear `restaurantdb` en el PostgreSQL local si no existe. Antes de migrar,
+comprobar que la terminal no tenga una `DATABASE_URL` remota heredada. En
+PowerShell se puede quitar solo del proceso actual con
+`Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue`.
+
+Desde `C:/Miproyect/backend`:
+
+```powershell
+npx.cmd ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:show -d ./typeorm.config.ts
+npm.cmd run migration:run
+npm.cmd run start:dev
+```
+
+`migration:show` consulta el historial; `migration:run` aplica los cambios de
+estructura pendientes a la conexion seleccionada. No copia registros entre bases.
+Si la base ya contiene tablas creadas con sincronizacion y no tiene historial de
+migraciones, no ejecutar la migracion inicial sobre ella sin conciliar antes el
+esquema y el historial. No borrar sus tablas para resolver ese caso.
+
+En el entorno del servicio de produccion, configurar por separado:
+
+```dotenv
+NODE_ENV=production
+DATABASE_URL=postgresql://USUARIO:CLAVE@HOST_REMOTO:5432/BASE_PRODUCCION?sslmode=require
+TYPEORM_SYNC=false
+JWT_SECRET=REEMPLAZAR_POR_OTRO_SECRETO_ALEATORIO_DE_AL_MENOS_32_CARACTERES
+CORS_ORIGINS=https://TU_FRONTEND
+```
+
+Usar la URL real del proveedor y credenciales diferentes de las locales. El archivo
+`.env` local no se sube: esta excluido de Git. Este proyecto no selecciona
+automaticamente `.env.production`; produccion recibe las variables del servicio.
+Las conexiones remotas verifican el certificado TLS.
+
+Tras compilar con `npm run build`, ejecutar en el entorno de produccion:
+
+```sh
+node ./node_modules/typeorm/cli.js migration:show -d ./dist/typeorm.config.js
+node ./node_modules/typeorm/cli.js migration:run -d ./dist/typeorm.config.js
+npm run start:prod
+```
+
+Aplicar migraciones una sola vez por despliegue, antes de iniciar la nueva version.
+Separar bases significa que usuarios, contrasenas y consentimientos locales no
+aparecen automaticamente en produccion. Cada cuenta conserva lo registrado en su
+propia base. Las claves de integraciones tambien se configuran por entorno.
+
 ## Conexion con el frontend
 
 Este backend se comunica con `C:/Miproyect/frontend`. El navegador usa
@@ -153,3 +303,31 @@ SUPERADMIN tienen un limite adicional de 20 por identidad y minuto. El perfil
 propio solo permite datos de contacto: el cambio de contrasena no se acepta
 mediante `PATCH /users/profile`. JWT admite explicitamente HS256.
 Swagger esta desactivado en produccion salvo `SWAGGER_ENABLED=true`.
+
+## Sesiones, eliminacion administrativa y chatbot
+
+`POST /auth/logout` revoca la sesion del Bearer token. La estrategia JWT consulta
+`revoked_sessions` en cada peticion autenticada; una copia del token deja de servir
+tras cerrar sesion. Cada login genera un `jti` unico. Los tokens anteriores sin
+`jti` se identifican por usuario y fecha de emision. Solo se persiste una huella
+SHA-256 y el vencimiento, nunca el JWT. La migracion
+`1796055000000-RevokedSessions.ts` crea esa tabla y ya se aplico en Neon.
+
+`DELETE /users/:id` requiere SUPERADMIN y un cuerpo JSON con
+`superadminPassword`. El servidor verifica la contrasena y rechaza la eliminacion
+de la propia cuenta antes de escribir. La UI reutiliza el modal de confirmacion
+con contrasena oculta.
+
+Las peticiones del chatbot pasan por Astro. Un visitante tiene una cookie HttpOnly
+con UUID; Astro firma UUID y timestamp con `CHATBOT_PROXY_SECRET`. Nest verifica
+la firma y aplica 10 consultas por minuto a ese visitante, aunque otros compartan
+la IP del proxy. Las solicitudes directas sin firma conservan el limite por IP.
+Este control para visitantes anonimos no sustituye cuotas por cuenta ni un limite
+compartido en gateway para varias replicas.
+
+Configurar la misma `CHATBOT_PROXY_SECRET` privada de al menos 32 caracteres en
+backend y servidor Astro. No reutilizar JWT_SECRET ni publicar esta variable.
+El modelo conversacional por defecto es `openrouter/free` y la base URL es
+`https://openrouter.ai/api/v1`. Se desactiva razonamiento para reservar los 500
+tokens de salida a la respuesta. Los identificadores LingDT Decision y Perplexity
+Decider no corresponden al contrato de respuestas conversacionales usado aqui.

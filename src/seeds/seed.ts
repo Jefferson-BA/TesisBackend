@@ -68,8 +68,6 @@ async function bootstrap() {
       role: adminRole,
       isActive: true,
       phone: '999999999',
-      termsAcceptedAt: new Date(),
-      privacyAcceptedAt: new Date(),
     });
 
     await userRepository.save(adminUser);

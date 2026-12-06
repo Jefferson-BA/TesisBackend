@@ -13,6 +13,7 @@ import { ReservationItem } from '../entities/reservation-item.entity';
 import { ReservationStatus } from '../enums/reservations.enums';
 import { ColumnNumericTransformer } from '../../common/utils/column-numeric.transformer';
 import { Order } from '../../orders/entities/order.entity';
+import { Exclude } from 'class-transformer';
 
 @Entity('reservations')
 export class Reservation {
@@ -75,6 +76,11 @@ export class Reservation {
     default: ReservationStatus.PENDING_REVIEW,
   })
   status!: ReservationStatus;
+
+  // Maintained by PostgreSQL to deduplicate effective state transitions.
+  @Exclude()
+  @Column({ type: 'integer', default: 0, select: false })
+  notificationRevision!: number;
 
   @Column({ type: 'timestamptz', nullable: true })
   adminArchivedAt?: Date | null;

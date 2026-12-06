@@ -1,3 +1,4 @@
+import { SessionsService } from '../src/auth/services/sessions.service';
 import { OrdersController } from '../src/orders/controllers/orders.controller';
 import { OrdersService } from '../src/orders/service/orders.service';
 import { Test } from '@nestjs/testing';
@@ -62,6 +63,10 @@ describe('HTTP authorization and response protection', () => {
       ],
       providers: [
         JwtStrategy,
+        {
+          provide: SessionsService,
+          useValue: { isRevoked: jest.fn().mockResolvedValue(false) },
+        },
         {
           provide: OrdersService,
           useValue: { findAllAdmin: jest.fn().mockResolvedValue([]) },

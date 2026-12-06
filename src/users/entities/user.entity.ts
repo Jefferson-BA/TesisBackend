@@ -63,10 +63,10 @@ export class User {
   // ✨ TÉRMINOS Y CONDICIONES (Auditoría)
   // ==========================================
   @Column({ type: 'timestamptz', nullable: true })
-  termsAcceptedAt?: Date;
+  termsAcceptedAt?: Date | null;
 
   @Column({ type: 'timestamptz', nullable: true })
-  privacyAcceptedAt?: Date;
+  privacyAcceptedAt?: Date | null;
   // ==========================================
 
   @CreateDateColumn()

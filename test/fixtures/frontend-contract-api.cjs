@@ -17,6 +17,12 @@ const load = (path) => require(resolve(root, path));
 const { AuthController } = load('auth/controllers/auth.controller');
 const { AuthService } = load('auth/services/auth.service');
 const { JwtStrategy } = load('auth/strategies/jwt.strategy');
+const { SessionsService } = load('auth/services/sessions.service');
+const { RevokedSession } = load('auth/entities/revoked-session.entity');
+const { getRepositoryToken } = require('@nestjs/typeorm');
+const { ChatbotController } = load('chatbot/controllers/chatbot.controller');
+const { ChatbotService } = load('chatbot/services/chatbot.service');
+const revoked = new Set();
 const { UsersService } = load('users/services/users.service');
 const { User } = load('users/entities/user.entity');
 const { RolesService } = load('roles/services/roles.service');
@@ -216,9 +222,13 @@ let app;
   );
   const secret = 'isolated-frontend-backend-contract-secret';
   const module = await Test.createTestingModule({
-    imports: [PassportModule, JwtModule.register({ secret })],
+    imports: [
+      PassportModule,
+      JwtModule.register({ secret, signOptions: { expiresIn: '1h' } }),
+    ],
     controllers: [
       AuthController,
+      ChatbotController,
       ReservationsController,
       OrdersController,
       ProductsController,
@@ -229,9 +239,27 @@ let app;
     providers: [
       AuthService,
       JwtStrategy,
+      SessionsService,
+      {
+        provide: getRepositoryToken(RevokedSession),
+        useValue: {
+          existsBy: async ({ id }) => revoked.has(id),
+          upsert: async ({ id }) => {
+            revoked.add(id);
+          },
+          delete: async () => ({ affected: 0 }),
+        },
+      },
+      {
+        provide: ChatbotService,
+        useValue: { ask: async () => ({ reply: 'Respuesta de prueba' }) },
+      },
       {
         provide: ConfigService,
-        useValue: new ConfigService({ JWT_SECRET: secret }),
+        useValue: new ConfigService({
+          JWT_SECRET: secret,
+          CHATBOT_PROXY_SECRET: process.env.CHATBOT_PROXY_SECRET,
+        }),
       },
       {
         provide: UsersService,

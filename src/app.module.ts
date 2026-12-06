@@ -21,6 +21,7 @@ import { SuperadminModule } from './superadmin/superadmin.module';
 import { APP_GUARD } from '@nestjs/core';
 import { SettingsModule } from './settings/settings.module';
 import { MaintenanceGuard } from './settings/maintenance.guard';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { MaintenanceGuard } from './settings/maintenance.guard';
     }),
 
     SettingsModule,
+    NotificationsModule,
     AuthModule,
     UsersModule,
     ProductsModule,
