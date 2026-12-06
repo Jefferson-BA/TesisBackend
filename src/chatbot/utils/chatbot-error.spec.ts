@@ -1,5 +1,6 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { chatbotError, chatbotErrorCode } from './chatbot-error';
+import { APIConnectionTimeoutError, APIUserAbortError } from 'openai';
 
 describe('Safe chatbot production errors', () => {
   it.each([
@@ -42,4 +43,11 @@ describe('Safe chatbot production errors', () => {
     });
     expect(chatbotError(error)).toBe(error);
   });
+  it.each([new APIConnectionTimeoutError(), new APIUserAbortError()])(
+    'classifies real SDK timeout/abort instances whose name is Error',
+    (error) => {
+      expect(error.name).toBe('Error');
+      expect(chatbotErrorCode(chatbotError(error))).toBe('AI_TIMEOUT');
+    },
+  );
 });

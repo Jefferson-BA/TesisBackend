@@ -35,10 +35,14 @@ export function chatbotError(error: unknown): HttpException {
     error && typeof error === 'object' && 'name' in error
       ? error.name
       : undefined;
+  // SDK error subclasses inherit name="Error"; the constructor retains their type.
+  const type = error instanceof Error ? error.constructor.name : undefined;
   if (
     name === 'TimeoutError' ||
     name === 'APIConnectionTimeoutError' ||
-    name === 'APIUserAbortError'
+    name === 'APIUserAbortError' ||
+    type === 'APIConnectionTimeoutError' ||
+    type === 'APIUserAbortError'
   )
     return chatbotUnavailable(
       'AI_TIMEOUT',
