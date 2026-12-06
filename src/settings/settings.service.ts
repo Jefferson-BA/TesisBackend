@@ -1,7 +1,7 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { SystemConfig } from '../superadmin/entities/system-config.entity';
 
 @Injectable()
@@ -22,6 +22,12 @@ export class SettingsService {
       : this.repository;
     const setting = await repository.findOneBy({ key });
     return setting?.value || this.env.get<string>(key) || fallback;
+  }
+
+  /** One consistent DB read; empty stored values never fall back to environment secrets. */
+  async getStoredMany(keys: string[]): Promise<Record<string, string>> {
+    const rows = await this.repository.findBy({ key: In(keys) });
+    return Object.fromEntries(rows.map((row) => [row.key, row.value]));
   }
 
   async totals(subtotal: number, manager?: EntityManager) {

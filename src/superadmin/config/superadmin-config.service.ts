@@ -5,9 +5,10 @@ import {
   ForbiddenException,
   OnModuleInit,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 
 import { SystemConfig, ConfigCategory } from '../entities/system-config.entity';
@@ -18,6 +19,15 @@ import { ClientInfo } from '../common/utils/client-info.util';
 
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { ToggleMaintenanceDto } from './dto/toggle-maintenance.dto';
+import { UpdateChatbotConfigDto } from './dto/update-chatbot-config.dto';
+import {
+  CHATBOT_CONFIG_DEFAULTS,
+  CHATBOT_CONFIG_KEYS,
+  LEGACY_CHATBOT_KEYS,
+  chatbotConfigured,
+  parseChatbotSettings,
+  publicAdminChatbotSettings,
+} from '../../chatbot/config/chatbot-settings';
 
 @Injectable()
 export class SuperadminConfigService implements OnModuleInit {
@@ -100,21 +110,6 @@ export class SuperadminConfigService implements OnModuleInit {
               'Llave privada / Secret Key de la pasarela de pagos Culqi',
             isSecret: true,
           },
-          {
-            key: 'OPENROUTER_API_KEY',
-            value: process.env.OPENROUTER_API_KEY || '',
-            category: ConfigCategory.INTEGRATIONS,
-            description:
-              'API Key del proveedor de modelos de Inteligencia Artificial',
-            isSecret: true,
-          },
-          {
-            key: 'GEMINI_API_KEY',
-            value: process.env.GEMINI_API_KEY || '',
-            category: ConfigCategory.INTEGRATIONS,
-            description: 'API Key de Google Gemini para el asistente virtual',
-            isSecret: true,
-          },
         ];
 
         for (const conf of initialConfigs) {
@@ -123,6 +118,23 @@ export class SuperadminConfigService implements OnModuleInit {
         }
         this.logger.log('Configuraciones globales inicializadas con éxito.');
       }
+      // Add missing template keys even when other configuration already exists.
+      // Ignore conflicts: startup must never replace an owner's configuration.
+      await this.configRepository
+        .createQueryBuilder()
+        .insert()
+        .into(SystemConfig)
+        .values(
+          Object.entries(CHATBOT_CONFIG_DEFAULTS).map(([key, value]) => ({
+            key,
+            value,
+            category: ConfigCategory.INTEGRATIONS,
+            description: 'Configuracion de la plantilla del asistente IA',
+            isSecret: key === 'CHATBOT_API_KEY',
+          })),
+        )
+        .orIgnore()
+        .execute();
     } catch (error: unknown) {
       this.logger.warn(
         `No se pudo inicializar las configuraciones base: ${error instanceof Error ? error.message : String(error)}`,
@@ -183,22 +195,28 @@ export class SuperadminConfigService implements OnModuleInit {
       order: { category: 'ASC', key: 'ASC' },
     });
 
-    return configs.map((c) => ({
-      id: c.id,
-      key: c.key,
-      value: c.isSecret ? this.maskSensitiveValue(c.value) : c.value,
-      category: c.category,
-      description: c.description,
-      isSecret: c.isSecret,
-      updatedByName: c.updatedByName,
-      updatedAt: c.updatedAt,
-    }));
+    return configs
+      .filter(
+        (c) =>
+          ![...CHATBOT_CONFIG_KEYS, ...LEGACY_CHATBOT_KEYS].includes(c.key),
+      )
+      .map((c) => ({
+        id: c.id,
+        key: c.key,
+        value: c.isSecret ? this.maskSensitiveValue(c.value) : c.value,
+        category: c.category,
+        description: c.description,
+        isSecret: c.isSecret,
+        updatedByName: c.updatedByName,
+        updatedAt: c.updatedAt,
+      }));
   }
 
   /**
    * 🔍 CONSULTAR CONFIGURACIÓN ESPECÍFICA
    */
   async findOne(key: string) {
+    this.requireGenericConfigKey(key);
     const config = await this.configRepository.findOne({
       where: { key: key.toUpperCase() },
     });
@@ -232,6 +250,7 @@ export class SuperadminConfigService implements OnModuleInit {
     dto: UpdateSystemConfigDto,
     clientInfo: ClientInfo,
   ) {
+    this.requireGenericConfigKey(key);
     const upperKey = key.toUpperCase();
     const config = await this.configRepository.findOne({
       where: { key: upperKey },
@@ -307,6 +326,131 @@ export class SuperadminConfigService implements OnModuleInit {
         updatedAt: saved.updatedAt,
       },
     };
+  }
+
+  private requireGenericConfigKey(key: string) {
+    if (
+      [...CHATBOT_CONFIG_KEYS, ...LEGACY_CHATBOT_KEYS].includes(
+        key.toUpperCase(),
+      )
+    )
+      throw new BadRequestException(
+        'Gestiona el asistente desde /superadmin/config/chatbot',
+      );
+  }
+
+  async getChatbotConfig() {
+    const rows = await this.configRepository.findBy({
+      key: In(CHATBOT_CONFIG_KEYS),
+    });
+    return publicAdminChatbotSettings(
+      parseChatbotSettings(
+        Object.fromEntries(rows.map((row) => [row.key, row.value])),
+      ),
+    );
+  }
+
+  async updateChatbotConfig(
+    superadminId: number,
+    dto: UpdateChatbotConfigDto,
+    clientInfo: ClientInfo,
+  ) {
+    const superadmin = await this.verifySuperadminPassword(
+      superadminId,
+      dto.superadminPassword,
+    );
+    const changedFields = Object.keys(dto).filter(
+      (key) => key !== 'superadminPassword',
+    );
+    if (!changedFields.length)
+      throw new BadRequestException('No hay cambios de configuracion');
+    if (dto.apiKey !== undefined && dto.removeApiKey === true)
+      throw new BadRequestException(
+        'No puedes reemplazar y eliminar la clave a la vez',
+      );
+
+    let result: ReturnType<typeof publicAdminChatbotSettings>;
+    try {
+      result = await this.configRepository.manager.transaction(
+        async (manager) => {
+          // Serialize partial updates across processes without exposing a lock endpoint.
+          await manager.query('SELECT pg_advisory_xact_lock($1)', [1796750000]);
+          const repository = manager.getRepository(SystemConfig);
+          const rows = await repository.findBy({
+            key: In(CHATBOT_CONFIG_KEYS),
+          });
+          const current = parseChatbotSettings(
+            Object.fromEntries(rows.map((row) => [row.key, row.value])),
+          );
+          if (
+            dto.provider !== undefined &&
+            dto.provider !== current.provider &&
+            current.apiKey &&
+            dto.apiKey === undefined &&
+            dto.removeApiKey !== true
+          )
+            throw new BadRequestException(
+              'Al cambiar de proveedor ingresa una nueva clave o elimina la anterior',
+            );
+          const next = {
+            enabled: dto.enabled ?? current.enabled,
+            provider: dto.provider ?? current.provider,
+            model: dto.model ?? current.model,
+            includeCatalog: dto.includeCatalog ?? current.includeCatalog,
+            maxTokens: dto.maxTokens ?? current.maxTokens,
+            apiKey:
+              dto.removeApiKey === true ? '' : (dto.apiKey ?? current.apiKey),
+          };
+          if (next.enabled && !chatbotConfigured(next))
+            throw new BadRequestException(
+              'Para activar el asistente configura proveedor, clave y modelo validos',
+            );
+          const values: Record<string, string> = {
+            CHATBOT_ENABLED: String(next.enabled),
+            CHATBOT_PROVIDER: next.provider,
+            CHATBOT_API_KEY: next.apiKey,
+            CHATBOT_MODEL: next.model,
+            CHATBOT_INCLUDE_CATALOG: String(next.includeCatalog),
+            CHATBOT_MAX_TOKENS: String(next.maxTokens),
+          };
+          await repository.upsert(
+            Object.entries(values).map(([key, value]) => ({
+              key,
+              value,
+              category: ConfigCategory.INTEGRATIONS,
+              description: 'Configuracion de la plantilla del asistente IA',
+              isSecret: key === 'CHATBOT_API_KEY',
+              updatedById: superadminId,
+              updatedByName: superadmin.name,
+            })),
+            ['key'],
+          );
+          return publicAdminChatbotSettings(next);
+        },
+      );
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      // Driver exceptions can contain SQL parameters, including the API credential.
+      throw new ServiceUnavailableException(
+        'No se pudo guardar la configuracion del asistente',
+      );
+    }
+    await this.auditService.logAction({
+      action: AuditAction.SYSTEM_CONFIG_UPDATED,
+      entity: 'SystemConfig',
+      entityId: 'CHATBOT',
+      performedBy: superadmin,
+      ipAddress: clientInfo.ip,
+      userAgent: clientInfo.userAgent,
+      details: {
+        changedFields,
+        enabled: result.enabled,
+        provider: result.provider,
+        model: result.model,
+        hasApiKey: result.hasApiKey,
+      },
+    });
+    return { success: true, config: result };
   }
 
   /**

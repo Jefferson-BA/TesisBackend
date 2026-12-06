@@ -198,7 +198,7 @@ Las migraciones deben ejecutarse antes de arrancar la nueva versi?n tambi?n sobr
 ## Integraciones
 
 - Culqi: configurar `CULQI_SECRET_KEY`. Los cambios posteriores desde configuraci?n del superadministrador se leen desde la base en cada operaci?n.
-- Chatbot: configurar `OPENROUTER_API_KEY` y `OPENROUTER_MODEL` con un identificador disponible en tu cuenta de OpenRouter.
+- Chatbot: plantilla desactivada por defecto; proveedor, token y modelo se configuran desde el superadmin en la BD. Las instrucciones sobre el sitio viven en `src/chatbot/prompts/system.prompt.ts` y no se editan desde el frontend. Ver [docs/chatbot-template.md](docs/chatbot-template.md).
 - Correo: configurar `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` y `SMTP_FROM`. Si el servidor requiere autenticaci?n, completar `SMTP_USER` y `SMTP_PASSWORD`. Un error de correo se registra sin revertir un pago confirmado.
 - Las claves guardadas en configuraci?n administrativa tienen prioridad sobre el entorno. No guardar credenciales de prueba compartidas en el c?digo.
 

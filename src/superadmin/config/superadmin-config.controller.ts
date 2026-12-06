@@ -18,10 +18,32 @@ import { getClientInfo } from '../common/utils/client-info.util';
 import { SuperadminConfigService } from './superadmin-config.service';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { ToggleMaintenanceDto } from './dto/toggle-maintenance.dto';
+import { UpdateChatbotConfigDto } from './dto/update-chatbot-config.dto';
 
 @Controller('superadmin/config')
 export class SuperadminConfigController {
   constructor(private readonly configService: SuperadminConfigService) {}
+
+  @Get('chatbot')
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
+  @Roles('SUPERADMIN')
+  getChatbotConfig() {
+    return this.configService.getChatbotConfig();
+  }
+
+  @Patch('chatbot')
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
+  @Roles('SUPERADMIN')
+  updateChatbotConfig(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateChatbotConfigDto,
+  ) {
+    return this.configService.updateChatbotConfig(
+      req.user.id,
+      dto,
+      getClientInfo(req),
+    );
+  }
 
   /**
    * 📡 Estado público de modo mantenimiento (Para verificación del Frontend sin token)

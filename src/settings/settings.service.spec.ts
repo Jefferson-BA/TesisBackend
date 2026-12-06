@@ -30,4 +30,22 @@ describe('SettingsService', () => {
     values.CULQI_SECRET_KEY = 'database-key';
     await expect(service.get('CULQI_SECRET_KEY')).resolves.toBe('database-key');
   });
+
+  it('keeps empty stored chatbot credentials empty without falling back to the environment', async () => {
+    const settings = new SettingsService(
+      {
+        findBy: jest.fn().mockResolvedValue([
+          { key: 'CHATBOT_API_KEY', value: '' },
+          { key: 'CHATBOT_MODEL', value: '' },
+        ]),
+      } as unknown as Repository<SystemConfig>,
+      new ConfigService({
+        CHATBOT_API_KEY: 'environment-key',
+        OPENROUTER_API_KEY: 'legacy-key',
+      }),
+    );
+    await expect(
+      settings.getStoredMany(['CHATBOT_API_KEY', 'CHATBOT_MODEL']),
+    ).resolves.toEqual({ CHATBOT_API_KEY: '', CHATBOT_MODEL: '' });
+  });
 });
