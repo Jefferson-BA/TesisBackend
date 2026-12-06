@@ -21,10 +21,55 @@ export function chatbotError(error: unknown): HttpException {
       },
       HttpStatus.TOO_MANY_REQUESTS,
     );
+  if (status === 401 || status === 403)
+    return chatbotUnavailable(
+      'AI_PROVIDER_AUTH',
+      'El proveedor rechazo la credencial de IA. El administrador debe revisar el token configurado.',
+    );
+  if (status === 400 || status === 404 || status === 422)
+    return chatbotUnavailable(
+      'AI_MODEL_UNAVAILABLE',
+      'El proveedor no pudo procesar la consulta con el modelo configurado. El administrador debe revisar su compatibilidad.',
+    );
+  const name =
+    error && typeof error === 'object' && 'name' in error
+      ? error.name
+      : undefined;
+  if (
+    name === 'TimeoutError' ||
+    name === 'APIConnectionTimeoutError' ||
+    name === 'APIUserAbortError'
+  )
+    return chatbotUnavailable(
+      'AI_TIMEOUT',
+      'El asistente tardo demasiado en responder. Intenta mas tarde.',
+    );
   return new ServiceUnavailableException({
     statusCode: 503,
     code: 'AI_UNAVAILABLE',
     error: 'Service Unavailable',
     message: 'El asistente no esta disponible temporalmente',
   });
+}
+
+export function chatbotUnavailable(
+  code: string,
+  message: string,
+): ServiceUnavailableException {
+  return new ServiceUnavailableException({
+    statusCode: 503,
+    code,
+    error: 'Service Unavailable',
+    message,
+  });
+}
+
+/** Only allow server-owned error codes into logs; never serialize provider errors. */
+export function chatbotErrorCode(error: HttpException): string {
+  const body = error.getResponse();
+  const code =
+    typeof body === 'object' && body && 'code' in body ? body.code : undefined;
+  return typeof code === 'string' && /^AI_[A-Z_]+$/.test(code)
+    ? code
+    : 'AI_UNAVAILABLE';
 }

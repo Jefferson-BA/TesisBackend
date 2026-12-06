@@ -21,6 +21,12 @@ describe('Chatbot administration HTTP contract', () => {
   let ownerId = 100;
   const secret = 'chatbot-configuration-http-secret-with-32-characters';
   const configurations = {
+    getChatbotDiagnostics: jest.fn().mockResolvedValue({
+      checks: { backendProxySecretConfigured: true },
+      issues: [],
+      providerConnectionTested: false,
+      frontendEnvironmentVerified: false,
+    }),
     getChatbotConfig: jest.fn().mockResolvedValue({
       enabled: false,
       hasApiKey: false,
@@ -102,6 +108,21 @@ describe('Chatbot administration HTTP contract', () => {
       .expect(200);
     expect(configurations.getChatbotConfig).toHaveBeenCalledTimes(1);
     expect(configurations.findOne).not.toHaveBeenCalled();
+  });
+
+  it('restricts production diagnostics to superadmins', async () => {
+    await request(app.getHttpServer())
+      .get('/superadmin/config/chatbot/diagnostics')
+      .expect(401);
+    await request(app.getHttpServer())
+      .get('/superadmin/config/chatbot/diagnostics')
+      .auth(token(2), { type: 'bearer' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/superadmin/config/chatbot/diagnostics')
+      .auth(token(), { type: 'bearer' })
+      .expect(200);
+    expect(configurations.getChatbotDiagnostics).toHaveBeenCalledTimes(1);
   });
 
   it.each([

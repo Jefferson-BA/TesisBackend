@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import OpenAI from 'openai';
 import { ProductsService } from '../../products/services/products.service';
 import { PromotionsService } from '../../promotions/services/promotions.service';
@@ -17,7 +13,11 @@ import {
   parseChatbotSettings,
 } from '../config/chatbot-settings';
 import { ChatbotModelPolicyService } from './chatbot-model-policy.service';
-import { chatbotError } from '../utils/chatbot-error';
+import {
+  chatbotError,
+  chatbotErrorCode,
+  chatbotUnavailable,
+} from '../utils/chatbot-error';
 
 @Injectable()
 export class ChatbotService {
@@ -40,8 +40,13 @@ export class ChatbotService {
     const settings = parseChatbotSettings(
       await this.settings.getStoredMany(CHATBOT_CONFIG_KEYS),
     );
-    if (!settings.enabled || !chatbotConfigured(settings))
-      throw new ServiceUnavailableException('El asistente no esta disponible');
+    if (!settings.enabled)
+      throw chatbotUnavailable('AI_DISABLED', 'El asistente esta desactivado.');
+    if (!chatbotConfigured(settings))
+      throw chatbotUnavailable(
+        'AI_NOT_CONFIGURED',
+        'El asistente necesita configuracion en este entorno. El administrador debe revisar proveedor, token y modelo.',
+      );
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
       { role: 'system', content: ASSISTANT_SYSTEM_PROMPT },
     ];
@@ -113,11 +118,16 @@ export class ChatbotService {
         signal: AbortSignal.timeout(20_000),
       });
       const reply = response.choices[0]?.message.content?.trim();
-      if (!reply) throw new Error('Empty completion');
+      if (!reply)
+        throw chatbotUnavailable(
+          'AI_EMPTY_RESPONSE',
+          'El modelo no devolvio texto. El administrador debe revisar el modelo y su limite de respuesta.',
+        );
       return { reply };
     } catch (error) {
-      this.logger.warn('Consulta IA no disponible; detalles privados omitidos');
-      throw chatbotError(error);
+      const safe = chatbotError(error);
+      this.logger.warn(`Consulta IA no disponible [${chatbotErrorCode(safe)}]`);
+      throw safe;
     }
   }
 
@@ -141,11 +151,16 @@ export class ChatbotService {
           yield text;
         }
       }
-      if (!visibleText) throw new Error('Empty completion');
+      if (!visibleText)
+        throw chatbotUnavailable(
+          'AI_EMPTY_RESPONSE',
+          'El modelo no devolvio texto. El administrador debe revisar el modelo y su limite de respuesta.',
+        );
     } catch (error) {
+      const safe = chatbotError(error);
       if (!signal.aborted)
-        this.logger.warn('Stream IA interrumpido; detalles privados omitidos');
-      throw chatbotError(error);
+        this.logger.warn(`Stream IA interrumpido [${chatbotErrorCode(safe)}]`);
+      throw safe;
     }
   }
 }

@@ -6,7 +6,9 @@ import {
   OnModuleInit,
   Logger,
   ServiceUnavailableException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -39,6 +41,7 @@ export class SuperadminConfigService implements OnModuleInit {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly auditService: SuperadminAuditService,
+    @Optional() private readonly environment?: ConfigService,
   ) {}
 
   /**
@@ -348,6 +351,28 @@ export class SuperadminConfigService implements OnModuleInit {
         Object.fromEntries(rows.map((row) => [row.key, row.value])),
       ),
     );
+  }
+
+  async getChatbotDiagnostics() {
+    const config = await this.getChatbotConfig();
+    const secret = this.environment?.get<string>('CHATBOT_PROXY_SECRET') ?? '';
+    const issues: string[] = [];
+    if (!config.enabled) issues.push('AI_DISABLED');
+    if (!config.hasApiKey) issues.push('AI_KEY_MISSING');
+    if (!config.model) issues.push('AI_MODEL_MISSING');
+    if (!config.configured) issues.push('AI_NOT_CONFIGURED');
+    if (secret.length < 32)
+      issues.push('CHATBOT_PROXY_SECRET_MISSING_OR_SHORT');
+    return {
+      config,
+      checks: {
+        backendProxySecretConfigured: secret.length >= 32,
+        databaseConfigurationComplete: config.configured,
+      },
+      issues,
+      providerConnectionTested: false,
+      frontendEnvironmentVerified: false,
+    };
   }
 
   async updateChatbotConfig(

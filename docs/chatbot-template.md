@@ -254,6 +254,62 @@ del propietario; el backend no los sustituye automaticamente.
 
 ## Render, despliegue y configuracion local
 
+### Variables necesarias en cada servicio
+
+En Vercel, para el entorno **Production** del frontend:
+
+```dotenv
+API_URL=https://tesisbackend-btei.onrender.com
+CHATBOT_PROXY_SECRET=SECRETO_PRIVADO_COMPARTIDO_DE_AL_MENOS_32_CARACTERES
+```
+
+En Render, para el backend:
+
+```dotenv
+CHATBOT_PROXY_SECRET=EL_MISMO_SECRETO_PRIVADO_QUE_EN_VERCEL
+CORS_ORIGINS=https://tesis-frontend-gilt.vercel.app
+```
+
+Conservar en Render las variables existentes de JWT, PostgreSQL y otras
+integraciones. `PUBLIC_API_URL` es opcional para compatibilidad/recursos, pero si
+se usa debe apuntar al mismo backend. No usar localhost en el despliegue.
+No renombrar la clave compartida a `PUBLIC_CHATBOT_PROXY_SECRET`.
+
+Si ya existe una clave valida en Render, copiar exactamente ese valor a Vercel.
+Si no existe en ninguno, generar una sola vez y guardar el resultado en ambos:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Hacer un nuevo despliegue del frontend despues de cambiar variables en Vercel.
+En Render guardar y desplegar para aplicar cambios de entorno. Modificar `.env`
+local no modifica las variables de ninguno de esos servicios.
+
+### Diagnostico por capas
+
+`GET /superadmin/config/chatbot/diagnostics` requiere JWT y SUPERADMIN. Devuelve
+`config` (sin token), `checks`, `issues`, `providerConnectionTested=false` y
+`frontendEnvironmentVerified=false`. Comprueba presencia/formato de la configuracion
+en la BD de ese entorno y la clave compartida del backend. No hace inferencias
+pagadas ni afirma comprobar variables del servidor Astro.
+
+Los errores de consulta/stream incluyen codigos seguros para distinguir
+`AI_DISABLED`, `AI_NOT_CONFIGURED`, `AI_PROVIDER_AUTH`, `AI_MODEL_UNAVAILABLE`,
+`AI_PROVIDER_RATE_LIMIT`, `AI_TIMEOUT`, `AI_EMPTY_RESPONSE` y `AI_UNAVAILABLE`.
+Se registran solo esos codigos en logs, sin errores privados del proveedor.
+
+Si `chatbot/status` funciona pero Astro devuelve `502` incluso con un cuerpo
+invalido para `chatbot/ask`, comprobar primero `CHATBOT_PROXY_SECRET` en Vercel:
+la firma se prepara antes de llamar al backend. Una firma recibida pero invalida
+produce `403` en Nest. Una configuracion de IA incorrecta, cuota agotada o modelo
+sin respuesta solo se pueden comprobar despues de superar ese paso.
+
+Si Render reconoce `/chatbot/ask/stream` pero el proxy Astro devuelve `404`, el
+frontend debe habilitar esa ruta en `proxy-policy.ts`, firmarla tambien en el
+proxy y consumir SSE en el cliente. El backend no debe desactivar las firmas
+para compensar un proxy sin configurar.
+
 Despues de desplegar este backend puedes retirar de Render:
 
 - `OPENROUTER_API_KEY`.

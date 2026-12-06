@@ -24,6 +24,13 @@ import { UpdateChatbotConfigDto } from './dto/update-chatbot-config.dto';
 export class SuperadminConfigController {
   constructor(private readonly configService: SuperadminConfigService) {}
 
+  @Get('chatbot/diagnostics')
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
+  @Roles('SUPERADMIN')
+  getChatbotDiagnostics() {
+    return this.configService.getChatbotDiagnostics();
+  }
+
   @Get('chatbot')
   @UseGuards(AuthGuard('jwt'), RolesGuard, SensitiveActionRateLimitGuard)
   @Roles('SUPERADMIN')
