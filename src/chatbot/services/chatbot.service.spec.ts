@@ -240,6 +240,31 @@ describe('Configurable chatbot template', () => {
     expect(context).not.toContain('never-send-this');
   });
 
+  it('sends descriptions and categories to ground recommendations in real products', async () => {
+    const { service, products } = fixture();
+    products.findAll.mockResolvedValue({
+      data: [
+        {
+          id: 'public-product',
+          name: 'Pollo',
+          price: 25,
+          description: 'Preparado a la parrilla',
+          category: { name: 'Platos' },
+          isAvailable: true,
+          internalNote: 'never-send-this-product-note',
+        },
+      ],
+      meta: { totalItems: 1 },
+    });
+    await service.ask('Que me recomiendas para una reunion?');
+    const context = create.mock.calls[0][0].messages.find((message) =>
+      message.content.startsWith('Contexto del catalogo'),
+    )!.content;
+    expect(context).toContain('Preparado a la parrilla');
+    expect(context).toContain('"category":"Platos"');
+    expect(context).not.toContain('never-send-this-product-note');
+  });
+
   it('streams visible text only, excluding reasoning chunks', async () => {
     create.mockResolvedValue(
       (async function* () {

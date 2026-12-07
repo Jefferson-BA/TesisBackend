@@ -34,6 +34,32 @@ El servidor agrega los contactos publicos configurados (`SUPPORT_PHONE`,
 esta habilitado. No agrega datos personales, historial de reservas, credenciales
 ni configuraciones privadas al contexto del modelo.
 
+### Recomendaciones basadas en el catalogo
+
+La guia incluye orientacion para recomendar segun gustos, presupuesto total o
+por persona, invitados y tipo de ocasion. Pide como maximo dos aclaraciones a
+la vez y sugiere opciones reales explicando sus criterios, sin inventar combos,
+ventas, valoraciones, rendimientos por persona o servicios para eventos.
+Las recomendaciones y calculos de precio base son orientativos; el total y las
+condiciones aplicables se confirman en la cotizacion del sitio.
+
+El contexto de productos incluye ID publico, nombre, categoria, descripcion
+recortada a 300 caracteres, precio base y disponibilidad. Se priorizan coincidencias
+de palabras con la consulta y, en empates, productos disponibles. Eso no significa
+popularidad ni es una busqueda semantica de todo el inventario: se trabaja con
+la muestra de hasta 100 productos del servicio existente.
+
+El JSON del catalogo tiene un presupuesto de 16000 caracteres. Si se omiten
+productos por el muestreo o por ese presupuesto, se marca la seleccion como
+parcial. Cada descripcion recortada lleva `descriptionTruncated=true`; la ausencia
+de una caracteristica no permite descartarla. Solo se envian campos publicos
+explicitos y no se añaden consultas al proveedor IA para clasificar cada producto.
+
+Los consejos sobre cantidades no asumen que una unidad equivale a una persona.
+Las preferencias alimentarias se contrastan solo con informacion explicita y no
+se garantizan ingredientes ni ausencia de alergenos. El bot sigue sin ejecutar
+compras, reservas, pagos o cambios en la cuenta, ni conserva conversaciones.
+
 El superadmin no puede cambiar estas instrucciones desde el formulario ni desde
 las rutas genericas de configuracion. `systemPrompt` se rechaza con `400` como
 campo no permitido, incluso si contiene texto valido. La antigua fila de BD se
